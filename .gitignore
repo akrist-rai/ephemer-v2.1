@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+*.env
+*.env.backup
+.vercel
+*.log
+.jetro/
+CLAUDE.md
+.cursor
+.claude
+.agents
+refrence
+inspiration
