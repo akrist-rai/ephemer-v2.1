@@ -1,565 +1,395 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import type { Arc, Episode } from '../../../types';
-import { AwareStrip, Slider } from './MLShared';
 
-// ── Pre-configured AND neuron constants ────────────────────────────────────────
-const W1 = 1.0, W2 = 1.0, THETA = 1.5;
-const INPUTS: [number, number][] = [[0, 0], [0, 1], [1, 0], [1, 1]];
-const AND_EXP = [0, 0, 0, 1];
-const OR_EXP  = [0, 1, 1, 1];
+// ── SVG layout ────────────────────────────────────────────────────────────────
+const VW = 560, VH = 340;
+const ML = 50, MR = 20, MT = 24, MB = 44;
+const PW = VW - ML - MR; // 490
+const PH = VH - MT - MB; // 272
+const DX = 12, DY = 12;
 
-// ── SIGNAL ─────────────────────────────────────────────────────────────────────
-export const S1E1Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = ({ episode }) => (
-  <div className="ml-signal">
-    <div className="ml-manifesto">
-      <div className="ml-mani-eyebrow">// GENESIS · S1E1 · {episode?.title ?? 'THE FIRST NEURON'}</div>
-      <h2 className="ml-mani-h">
-        Every artificial mind begins with one question:
-        <br />
-        <em className="ml-mani-em">Is the signal strong enough?</em>
-      </h2>
-      <p className="ml-mani-p">
-        In Kinderheim 511, children were reshaped into weapons — each impulse weighted,
-        each threshold calibrated, each response trained until only the desired output remained.
-        Warren McCulloch and Walter Pitts formalized this in 1943. Not a philosophy. A formula.
-        The artificial neuron: the most important mathematical object in modern computing.
-      </p>
-    </div>
+const px = (x: number) => ML + (x / DX) * PW;
+const py = (y: number) => MT + PH - (y / DY) * PH;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-    <div className="ml-sec-hdr">
-      <span className="ml-sec-id">01</span>
-      <span className="ml-sec-ttl">THE McCULLOCH-PITTS MODEL</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-steps">
-      {[
-        {
-          n: '01', title: 'RECEIVE BINARY INPUTS',
-          body: 'Each input xᵢ is 0 (silent) or 1 (firing). The neuron cannot distinguish intensity — only presence or absence. Firing is binary. The signal either reaches you or it does not.',
-        },
-        {
-          n: '02', title: 'MULTIPLY BY WEIGHTS',
-          body: 'Each input is multiplied by its weight wᵢ. Large positive weights amplify importance. Zero weights ignore the input entirely. Negative weights actively suppress firing — a veto from an inhibitory connection.',
-        },
-        {
-          n: '03', title: 'COMPARE TO THRESHOLD',
-          body: 'Sum all weighted inputs into z. If z ≥ θ (theta), the neuron fires — output 1. If z < θ, silence — output 0. One comparison. One bit. The entire computation of a single neuron.',
-        },
-      ].map(s => (
-        <div key={s.n} className="s1e1-step">
-          <div className="s1e1-step-num">{s.n}</div>
-          <div className="s1e1-step-content">
-            <div className="s1e1-step-title">{s.title}</div>
-            <p className="s1e1-step-body">{s.body}</p>
-          </div>
-        </div>
-      ))}
-    </div>
+// ── OLS ───────────────────────────────────────────────────────────────────────
+interface Fit { b0: number; b1: number; rss: number; r2: number }
 
-    <div className="ml-sec-hdr ml-sec-hdr-spaced">
-      <span className="ml-sec-id">02</span>
-      <span className="ml-sec-ttl">THE FORMULA</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-formula-block">
-      <div className="s1e1-formula-line">
-        <span className="s1e1-fv">z</span>
-        <span className="s1e1-fo">&nbsp;=&nbsp;</span>
-        <span className="s1e1-fv">w₁</span><span className="s1e1-fo">·</span><span className="s1e1-fv">x₁</span>
-        <span className="s1e1-fo">&nbsp;+&nbsp;</span>
-        <span className="s1e1-fv">w₂</span><span className="s1e1-fo">·</span><span className="s1e1-fv">x₂</span>
-        <span className="s1e1-fo">&nbsp;+&nbsp;···&nbsp;+&nbsp;</span>
-        <span className="s1e1-fv">wₙ</span><span className="s1e1-fo">·</span><span className="s1e1-fv">xₙ</span>
-      </div>
-      <div className="s1e1-formula-line s1e1-formula-out">
-        <span className="s1e1-fv">y</span>
-        <span className="s1e1-fo">&nbsp;=&nbsp;</span>
-        <span className="s1e1-fv">1</span>
-        <span className="s1e1-fo">&nbsp;if&nbsp;z&nbsp;≥&nbsp;θ,&nbsp;&nbsp;&nbsp;</span>
-        <span className="s1e1-fv">0</span>
-        <span className="s1e1-fo">&nbsp;if&nbsp;z&nbsp;&lt;&nbsp;θ</span>
-      </div>
-      <div className="s1e1-worked">
-        <div className="s1e1-worked-title">WORKED EXAMPLE — AND gate (w₁=w₂=1, θ=1.5):</div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-inp">[1,&nbsp;0]</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-calc">z = 1×1 + 1×0 = 1.0</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-cmp">1.0 &lt; 1.5</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-res s1e1-wr-0">y = 0</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-inp">[1,&nbsp;1]</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-calc">z = 1×1 + 1×1 = 2.0</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-cmp">2.0 ≥ 1.5</span>
-          <span className="s1e1-wr-arr">→</span>
-          <span className="s1e1-wr-res s1e1-wr-1">y = 1</span>
-        </div>
-      </div>
-    </div>
-
-    <div className="ml-sec-hdr ml-sec-hdr-spaced">
-      <span className="ml-sec-id">03</span>
-      <span className="ml-sec-ttl">THE FUNDAMENTAL LIMIT</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-limit-box">
-      <div className="s1e1-limit-title">A single neuron draws exactly one straight line.</div>
-      <p className="s1e1-limit-body">
-        The decision boundary w₁x₁ + w₂x₂ = θ is a line in 2D input space. Everything above fires.
-        Everything below stays silent. Any problem whose outputs can be separated by a straight line
-        is solvable. Any problem that cannot be linearly separated is impossible for one neuron — no
-        matter what weights or threshold you choose.
-      </p>
-      <p className="s1e1-limit-body">
-        AND is solvable. OR is solvable. XOR is not — its four input points cannot be divided by any
-        single line. That is the crisis that drove AI research underground for a decade. Episode 2
-        shows you how hidden layers break through it.
-      </p>
-    </div>
-
-    <div className="ml-callout">
-      <div className="ml-callout-label">YOUR MISSION THIS EPISODE:</div>
-      <div className="ml-callout-items">
-        <span>Fire the AND neuron in Playground — see the threshold in action</span>
-        <span>Build an OR neuron in Synapse — same architecture, different threshold</span>
-        <span>Discover: AND and OR share the same weights, only θ changes</span>
-        <span>Confirm: moving θ from 1.5 to ~0.5 flips AND into OR</span>
-      </div>
-    </div>
-  </div>
-);
-
-// ── Shared neuron SVG ─────────────────────────────────────────────────────────
-interface NSVGProps {
-  x1: number; x2: number;
-  z: number | null; output: number | null;
-  w1: number; w2: number; theta: number;
-  animKey?: number;
-  showValues?: boolean;
+function ols(pts: [number, number][]): Fit {
+  const n = pts.length;
+  if (n < 2) return { b0: 0, b1: 0, rss: 0, r2: 0 };
+  const xm = pts.reduce((s, p) => s + p[0], 0) / n;
+  const ym = pts.reduce((s, p) => s + p[1], 0) / n;
+  const sxx = pts.reduce((s, p) => s + (p[0] - xm) ** 2, 0);
+  const sxy = pts.reduce((s, p) => s + (p[0] - xm) * (p[1] - ym), 0);
+  const b1 = sxx < 1e-10 ? 0 : sxy / sxx;
+  const b0 = ym - b1 * xm;
+  const rss = pts.reduce((s, p) => { const e = p[1] - (b1 * p[0] + b0); return s + e * e; }, 0);
+  const sst = pts.reduce((s, p) => s + (p[1] - ym) ** 2, 0);
+  const r2 = sst < 1e-10 ? 1 : Math.max(0, 1 - rss / sst);
+  return { b0, b1, rss, r2 };
 }
 
-const NeuronSVG: React.FC<NSVGProps> = ({ x1, x2, z, output, w1, w2, theta, animKey = 0, showValues = false }) => {
-  const fired = output !== null;
-  const x1on = fired && x1 === 1;
-  const x2on = fired && x2 === 1;
-  const active = output === 1;
+const SEED: [number, number][] = [
+  [1.2, 1.8], [2.5, 3.2], [3.8, 3.6], [4.5, 5.0],
+  [5.3, 5.4], [6.1, 6.8], [7.2, 7.3], [8.4, 8.9],
+  [9.0, 8.4], [10.2, 10.6],
+];
 
-  function edgeCls(w: number, lit: boolean) {
-    const c = Math.abs(w) < 0.4 ? 'nn-e-z' : w > 0 ? 'nn-e-p' : 'nn-e-n';
-    const t = Math.abs(w) >= 3 ? 'wire-tk' : Math.abs(w) >= 1.5 ? 'wire-md' : 'wire-th';
-    return `nn-e ${c} ${t} ${lit ? 'nn-e-fire' : ''}`;
-  }
+// ── Drag hook ─────────────────────────────────────────────────────────────────
+function useDrag(
+  pts: [number, number][],
+  setPts: React.Dispatch<React.SetStateAction<[number, number][]>>,
+  svgRef: React.RefObject<SVGSVGElement>,
+) {
+  const [drag, setDrag] = useState<number | null>(null);
 
+  const toData = useCallback((e: React.MouseEvent): [number, number] | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (VW / r.width);
+    const sy = (e.clientY - r.top) * (VH / r.height);
+    return [clamp((sx - ML) / PW * DX, 0, DX), clamp((MT + PH - sy) / PH * DY, 0, DY)];
+  }, [svgRef]);
+
+  const onDown = useCallback((i: number) => setDrag(i), []);
+  const onMove = useCallback((e: React.MouseEvent) => {
+    if (drag === null) return;
+    const pt = toData(e);
+    if (pt) setPts(prev => prev.map((p, i) => i === drag ? pt : p));
+  }, [drag, toData, setPts]);
+  const onUp = useCallback(() => setDrag(null), []);
+
+  return { drag, onDown, onMove, onUp };
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────────
+interface ChartProps {
+  pts: [number, number][]; fit: Fit; residuals: boolean;
+  svgRef: React.RefObject<SVGSVGElement>;
+  drag: number | null;
+  onDown: (i: number) => void;
+  onMove: (e: React.MouseEvent) => void;
+  onUp: () => void;
+  onClick?: (e: React.MouseEvent<SVGSVGElement>) => void;
+  onCtx?: (i: number, e: React.MouseEvent) => void;
+}
+
+const TICKS = [0, 2, 4, 6, 8, 10, 12];
+
+const Chart: React.FC<ChartProps> = ({ pts, fit, residuals, svgRef, drag, onDown, onMove, onUp, onClick, onCtx }) => {
+  const { b0, b1 } = fit;
   return (
-    <svg key={animKey} viewBox="0 0 740 300" className="nn-svg">
-      <text x={80}  y={34} className="nn-lbl" textAnchor="middle">INPUTS</text>
-      <text x={375} y={34} className="nn-lbl" textAnchor="middle">NEURON</text>
-      <text x={660} y={34} className="nn-lbl" textAnchor="middle">OUTPUT</text>
+    <svg ref={svgRef} viewBox={`0 0 ${VW} ${VH}`} className="mlv-svg"
+      onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp} onClick={onClick}
+      style={{ cursor: drag !== null ? 'grabbing' : onClick ? 'crosshair' : 'default' }}>
+      <defs>
+        <clipPath id="lrv-clip">
+          <rect x={ML} y={MT} width={PW} height={PH} />
+        </clipPath>
+      </defs>
 
-      {/* Edges */}
-      <line x1={104} y1={122} x2={333} y2={168} className={edgeCls(w1, x1on)} />
-      <line x1={104} y1={212} x2={333} y2={182} className={edgeCls(w2, x2on)} />
-      <line x1={417} y1={175} x2={630} y2={175}
-        className={`nn-e wire-md ${active ? 'nn-e-p nn-e-fire nn-e-fire2' : 'nn-e-z'}`} />
+      {TICKS.map(v => (
+        <g key={v}>
+          <line x1={px(v)} y1={MT} x2={px(v)} y2={MT + PH} className="mlv-grid" />
+          <line x1={ML} y1={py(v)} x2={ML + PW} y2={py(v)} className="mlv-grid" />
+          <text x={px(v)} y={MT + PH + 16} className="mlv-tick" textAnchor="middle">{v}</text>
+          {v > 0 && <text x={ML - 7} y={py(v) + 4} className="mlv-tick" textAnchor="end">{v}</text>}
+        </g>
+      ))}
 
-      {/* Weight labels */}
-      <text x={210} y={130} className="nn-wlbl" textAnchor="middle">
-        {w1 >= 0 ? '+' : ''}{w1.toFixed(w1 % 1 === 0 ? 0 : 1)}
-      </text>
-      <text x={210} y={222} className="nn-wlbl" textAnchor="middle">
-        {w2 >= 0 ? '+' : ''}{w2.toFixed(w2 % 1 === 0 ? 0 : 1)}
-      </text>
+      <line x1={ML} y1={MT} x2={ML} y2={MT + PH} className="mlv-axis" />
+      <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} className="mlv-axis" />
+      <text x={ML + PW / 2} y={VH - 5} className="mlv-axis-lbl" textAnchor="middle">x</text>
+      <text x={13} y={MT + PH / 2 + 4} className="mlv-axis-lbl" textAnchor="middle"
+        transform={`rotate(-90,13,${MT + PH / 2})`}>y</text>
 
-      {/* Input nodes */}
-      <circle cx={80} cy={122} r={24} className={`nn-nd nn-nd-i ${x1on ? 'nn-hi' : fired ? 'nn-lo' : ''}`} />
-      <text x={80} y={123} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-        {(fired || showValues) ? x1 : 'x₁'}
-      </text>
-      <text x={80} y={156} textAnchor="middle" className="nn-ns">x₁</text>
+      {residuals && pts.length >= 2 && pts.map(([x, y], i) => (
+        <line key={i} clipPath="url(#lrv-clip)"
+          x1={px(x)} y1={py(y)} x2={px(x)} y2={py(b1 * x + b0)}
+          className="mlv-residual" />
+      ))}
 
-      <circle cx={80} cy={212} r={24} className={`nn-nd nn-nd-i ${x2on ? 'nn-hi' : fired ? 'nn-lo' : ''}`} />
-      <text x={80} y={213} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-        {(fired || showValues) ? x2 : 'x₂'}
-      </text>
-      <text x={80} y={246} textAnchor="middle" className="nn-ns">x₂</text>
-
-      {/* Neuron body */}
-      <circle cx={375} cy={175} r={42} className={`nn-nd nn-nd-h ${fired ? (active ? 'nn-hi' : 'nn-lo') : ''}`} />
-      <text x={375} y={168} textAnchor="middle" dominantBaseline="middle" className="nn-nv">Σ</text>
-      <text x={375} y={186} textAnchor="middle" dominantBaseline="middle" className="nn-ns">
-        {z !== null ? `z=${z.toFixed(1)}` : 'Σwᵢxᵢ'}
-      </text>
-      {fired && (
-        <text x={375} y={228} textAnchor="middle" className="nn-ns"
-          style={{ fill: active ? '#00c85a' : 'rgba(240,237,230,.4)', fontSize: '8.5px' }}>
-          {z!.toFixed(1)}{active ? ' ≥ ' : ' < '}θ={theta} → {active ? 'FIRE' : 'SILENT'}
-        </text>
+      {pts.length >= 2 && (
+        <line clipPath="url(#lrv-clip)"
+          x1={px(0)} y1={py(b0)} x2={px(DX)} y2={py(b1 * DX + b0)}
+          className="mlv-regline" />
       )}
 
-      {/* Output node */}
-      <circle cx={660} cy={175} r={28}
-        className={`nn-nd nn-nd-o ${output !== null ? (active ? 'nn-hi' : 'nn-lo') : ''}`} />
-      <text x={660} y={176} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-        {output !== null ? output : 'y'}
-      </text>
-      <text x={660} y={218} textAnchor="middle" className="nn-ns">OUTPUT</text>
-      {fired && (
-        <text x={660} y={140} textAnchor="middle"
-          className={`nn-verdict ${active ? 'nn-verdict-1' : 'nn-verdict-0'}`}>
-          {active ? '→ 1' : '→ 0'}
-        </text>
+      {pts.map(([x, y], i) => (
+        <circle key={i} cx={px(x)} cy={py(y)} r={7}
+          className={`mlv-pt${drag === i ? ' mlv-pt-drag' : ''}`}
+          onMouseDown={e => { e.stopPropagation(); onDown(i); }}
+          onContextMenu={onCtx ? e => { e.preventDefault(); onCtx(i, e); } : undefined}
+          style={{ cursor: 'grab' }}
+        />
+      ))}
+
+      {pts.length >= 2 && (
+        <g>
+          <rect x={ML + PW - 132} y={MT + 6} width={130} height={20} rx={2} className="mlv-eq-bg" />
+          <text x={ML + PW - 67} y={MT + 20} className="mlv-eq" textAnchor="middle">
+            ŷ = {b1.toFixed(2)}x {b0 >= 0 ? '+' : '−'} {Math.abs(b0).toFixed(2)}
+          </text>
+        </g>
       )}
     </svg>
   );
 };
 
-// ── Decision Boundary Plot ──────────────────────────────────────────────────────
-// Renders a 2-D grid of the input space coloured by the neuron's fire/silent
-// regions, with the decision boundary line (w₁x₁ + w₂x₂ = θ) overlaid and the
-// four binary input points placed at their exact coordinates.
-const DB_G = 16;
-const DB_VW = 290, DB_VH = 250;
-const DB_ML = 46, DB_MT = 28, DB_PW = 230, DB_PH = 184;
-const DB_A0 = -0.2, DB_AR = 1.4, DB_B0 = -0.2, DB_BR = 1.4;
-const DB_CW = DB_PW / DB_G;
-const DB_CH = DB_PH / DB_G;
+// ── Shared pieces ─────────────────────────────────────────────────────────────
+const Metrics: React.FC<{ fit: Fit; n: number }> = ({ fit, n }) => (
+  <div className="mlv-metrics">
+    {([
+      { n: fit.b1.toFixed(3), l: 'β₁  slope' },
+      { n: fit.b0.toFixed(3), l: 'β₀  intercept' },
+      { n: fit.rss.toFixed(2), l: 'RSS' },
+      { n: (fit.r2 * 100).toFixed(1) + '%', l: 'R²' },
+      { n: String(n), l: 'n' },
+    ] as { n: string; l: string }[]).map((m, i, arr) => (
+      <React.Fragment key={i}>
+        <div className="mlv-metric">
+          <span className="mlv-metric-n">{m.n}</span>
+          <span className="mlv-metric-l">{m.l}</span>
+        </div>
+        {i < arr.length - 1 && <div className="mlv-metric-div" />}
+      </React.Fragment>
+    ))}
+  </div>
+);
 
-function dbX(a: number) { return DB_ML + (a - DB_A0) / DB_AR * DB_PW; }
-function dbY(b: number) { return DB_MT + DB_PH - (b - DB_B0) / DB_BR * DB_PH; }
-
-interface DBProps {
-  w1: number; w2: number; theta: number;
-  inputs: [number, number][];
-  expectedOutputs: number[];
-  highlight?: [number, number] | null;
-}
-
-const DecisionBoundaryPlot: React.FC<DBProps> = ({
-  w1, w2, theta, inputs, expectedOutputs, highlight,
-}) => {
-  const preds = inputs.map(([a, b]) => (w1 * a + w2 * b >= theta ? 1 : 0));
-  const score = preds.filter((p, i) => p === expectedOutputs[i]).length;
-  const solved = score === inputs.length;
-  const hasBnd = Math.abs(w1) > 0.001 || Math.abs(w2) > 0.001;
-
-  // Grid cells
-  const cells: { x: number; y: number; fires: boolean }[] = [];
-  for (let gi = 0; gi < DB_G; gi++) {
-    for (let gj = 0; gj < DB_G; gj++) {
-      const ac = DB_A0 + (gi + 0.5) * DB_AR / DB_G;
-      const bc = DB_B0 + (gj + 0.5) * DB_BR / DB_G;
-      cells.push({
-        x: DB_ML + gi * DB_CW,
-        y: DB_MT + (DB_G - 1 - gj) * DB_CH,
-        fires: w1 * ac + w2 * bc >= theta,
-      });
-    }
-  }
-
-  // Boundary line endpoints extended far beyond the viewport (SVG clips)
-  let bx1 = 0, by1 = 0, bx2 = 0, by2 = 0;
-  if (hasBnd) {
-    if (Math.abs(w2) > 0.001) {
-      bx1 = dbX(-6); by1 = dbY((theta + 6 * w1) / w2);
-      bx2 = dbX(7);  by2 = dbY((theta - 7 * w1) / w2);
-    } else {
-      const al = theta / w1;
-      bx1 = bx2 = dbX(al);
-      by1 = dbY(-4); by2 = dbY(5);
-    }
-  }
+// ── SIGNAL ────────────────────────────────────────────────────────────────────
+export const S1E1Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = () => {
+  const [pts, setPts] = useState<[number, number][]>(SEED);
+  const [res, setRes] = useState(true);
+  const svgRef = useRef<SVGSVGElement>(null!);
+  const fit = ols(pts);
+  const { drag, onDown, onMove, onUp } = useDrag(pts, setPts, svgRef);
 
   return (
-    <>
-      <div className="db-title">INPUT SPACE · DECISION BOUNDARY</div>
-      <svg viewBox={`0 0 ${DB_VW} ${DB_VH}`} className="db-svg">
-        {/* Plot background */}
-        <rect x={DB_ML} y={DB_MT} width={DB_PW} height={DB_PH} className="db-bg" />
-        {/* Fire / silent grid */}
-        {cells.map((c, i) => (
-          <rect key={i} x={c.x} y={c.y} width={DB_CW + 0.5} height={DB_CH + 0.5}
-            className={c.fires ? 'db-cell-fire' : 'db-cell-silent'} />
-        ))}
-        {/* Axes */}
-        <line x1={DB_ML} y1={DB_MT} x2={DB_ML} y2={DB_MT + DB_PH} className="db-axis" />
-        <line x1={DB_ML} y1={DB_MT + DB_PH} x2={DB_ML + DB_PW} y2={DB_MT + DB_PH} className="db-axis" />
-        {/* Ticks + labels */}
-        {[0, 0.5, 1].map(v => (
-          <g key={v}>
-            <line x1={dbX(v)} y1={DB_MT + DB_PH} x2={dbX(v)} y2={DB_MT + DB_PH + 4} className="db-tick" />
-            <line x1={DB_ML - 4} y1={dbY(v)} x2={DB_ML} y2={dbY(v)} className="db-tick" />
-            <text x={dbX(v)} y={DB_MT + DB_PH + 14} className="db-albl" textAnchor="middle">{v}</text>
-            <text x={DB_ML - 7} y={dbY(v) + 3} className="db-albl" textAnchor="end">{v}</text>
-          </g>
-        ))}
-        <text x={DB_ML + DB_PW / 2} y={DB_VH - 3} className="db-albl db-albl-main" textAnchor="middle">x₁</text>
-        <text x={9} y={DB_MT + DB_PH / 2} className="db-albl db-albl-main" textAnchor="middle"
-          transform={`rotate(-90,9,${DB_MT + DB_PH / 2})`}>x₂</text>
-        {/* Decision boundary */}
-        {hasBnd && <line x1={bx1} y1={by1} x2={bx2} y2={by2} className="db-bnd" />}
-        {/* Data points */}
-        {inputs.map(([a, b], idx) => {
-          const px = dbX(a);
-          const py = dbY(b);
-          const pred = preds[idx];
-          const ok = pred === expectedOutputs[idx];
-          const hi = highlight != null && highlight[0] === a && highlight[1] === b;
-          const lblY = py > DB_MT + DB_PH - 30 ? py - 17 : py + 19;
-          return (
-            <g key={idx}>
-              {hi && <circle cx={px} cy={py} r={16} className="db-pt-ring" />}
-              <circle cx={px} cy={py} r={11}
-                className={`db-pt ${ok ? (pred ? 'db-pt-1' : 'db-pt-0') : 'db-pt-x'} ${hi ? 'db-pt-hi' : ''}`}
-              />
-              <text x={px} y={py + 1} textAnchor="middle" dominantBaseline="middle" className="db-pv">
-                {pred}
-              </text>
-              <text x={px} y={lblY} textAnchor="middle" className="db-pl">[{a},{b}]</text>
-            </g>
-          );
-        })}
-      </svg>
-      <div className="db-foot">
-        <span className={solved ? 'db-s-ok' : 'db-s-ng'}>
-          {solved ? `✓ ${score}/${inputs.length} correct` : `${score}/${inputs.length} correct`}
-        </span>
-        <span className="db-eq">
-          {w1.toFixed(1)}·x₁ + {w2.toFixed(1)}·x₂ {'='} {theta.toFixed(1)}
-        </span>
-      </div>
-    </>
-  );
-};
-
-// ── PLAYGROUND ─────────────────────────────────────────────────────────────────
-const PG_NOTES = [
-  { id: 'a', text: 'Only [1,1] fires. Threshold 1.5 sits between 1 (one input) and 2 (both inputs). Neither alone clears it.' },
-  { id: 'b', text: 'The weights don\'t need to be 1. w₁=3, w₂=3, θ=4.5 gives identical AND behavior — only the ratio w/θ matters.' },
-  { id: 'c', text: 'A negative weight would suppress firing when that input is 1. You\'ll use negative weights in Episode 2 to solve XOR.' },
-  { id: 'd', text: 'Every neuron draws one straight line: w₁x₁ + w₂x₂ = θ. Everything above fires, everything below stays silent.' },
-];
-
-export const S1E1Playground: React.FC = () => {
-  const [inp, setInp] = useState<[number, number] | null>(null);
-  const [z, setZ] = useState<number | null>(null);
-  const [out, setOut] = useState<number | null>(null);
-  const [animKey, setAnimKey] = useState(0);
-  const [history, setHistory] = useState<{ inp: [number, number]; out: number }[]>([]);
-
-  const fire = () => {
-    if (!inp) return;
-    const zv = W1 * inp[0] + W2 * inp[1];
-    const ov = zv >= THETA ? 1 : 0;
-    setZ(zv); setOut(ov);
-    setAnimKey(k => k + 1);
-    setHistory(prev =>
-      prev.some(h => h.inp[0] === inp[0] && h.inp[1] === inp[1]) ? prev
-        : [...prev, { inp, out: ov }]
-    );
-  };
-
-  const pick = (i: [number, number]) => { setInp(i); setZ(null); setOut(null); };
-
-  return (
-    <div className="ml-playground">
-      <div className="pg-intro">
-        <div className="pg-intro-lead">The AND Neuron</div>
-        <p className="pg-intro-body">
-          A pre-configured McCulloch-Pitts neuron: w₁=1, w₂=1, threshold θ=1.5.
-          It implements AND. Select any input pair and fire it — watch the weighted sum
-          race through the threshold comparison. The notes below reveal what the animation alone won't tell you.
-        </p>
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">
+          Linear Regression finds the <em className="mlv-em">best-fit line</em> through data.
+        </h2>
+        <p className="mlv-sub">Drag any point — the line, equation, and metrics update instantly.</p>
       </div>
 
-      <div className="pg-inp-row">
-        <span className="pg-inp-label">SELECT INPUT:</span>
-        {INPUTS.map((i, idx) => (
-          <button type="button" key={idx}
-            className={`pg-inp-btn ${inp?.[0] === i[0] && inp?.[1] === i[1] ? 'pg-inp-btn-on' : ''}`}
-            onClick={() => pick(i)}
-          >
-            [{i[0]}, {i[1]}]
-            <span className="pg-inp-hint">expect {AND_EXP[idx]}</span>
-          </button>
-        ))}
-        <button type="button"
-          className={`pg-run-btn ${!inp ? 'pg-run-btn-dim' : ''}`}
-          onClick={fire} disabled={!inp}
-        >
-          FIRE NEURON →
+      <div className="mlv-canvas">
+        <Chart pts={pts} fit={fit} residuals={res} svgRef={svgRef}
+          drag={drag} onDown={onDown} onMove={onMove} onUp={onUp} />
+      </div>
+
+      <Metrics fit={fit} n={pts.length} />
+
+      <div className="mlv-ctrl-row">
+        <button type="button" className={`mlv-toggle${res ? ' mlv-toggle-on' : ''}`}
+          onClick={() => setRes(v => !v)}>
+          {res ? '◉ RESIDUALS' : '○ RESIDUALS'}
         </button>
+        <button type="button" className="mlv-ghost" onClick={() => setPts(SEED)}>RESET</button>
       </div>
 
-      <div className="nn-stage">
-        <NeuronSVG
-          x1={inp?.[0] ?? 0} x2={inp?.[1] ?? 0}
-          z={z} output={out}
-          w1={W1} w2={W2} theta={THETA}
-          animKey={animKey}
-        />
-        {out !== null && (
-          <div className="nn-result-bar">
-            <span className="nn-rb-label">
-              z = {W1}×{inp![0]} + {W2}×{inp![1]} = {z!.toFixed(1)} &nbsp;·&nbsp; θ = {THETA}
-            </span>
-            <span className={`nn-rb-verdict ${out ? 'nn-rb-1' : 'nn-rb-0'}`}>
-              {z!.toFixed(1)} {out ? '≥' : '<'} {THETA} → y = {out}
-            </span>
+      <div className="mlv-concepts">
+        {([
+          { icon: '↕', text: 'Each dashed vertical line is a residual — the prediction error at that point. OLS (Ordinary Least Squares) finds the unique line that minimizes the sum of squared residuals.' },
+          { icon: 'Σ', text: 'RSS = Σ(yᵢ − ŷᵢ)². Drag any point far from the line. Watch RSS spike. The OLS formula solves this minimization analytically — no iteration needed.' },
+          { icon: 'R²', text: 'R² measures how much variance the line explains. R² = 1 − RSS/TSS. R²=1 is a perfect fit; R²=0 means the model does no better than predicting the mean.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
           </div>
-        )}
+        ))}
       </div>
-
-      {/* Decision boundary visualization — always shown */}
-      <div className="db-section">
-        <div className="db-box">
-          <DecisionBoundaryPlot
-            w1={W1} w2={W2} theta={THETA}
-            inputs={INPUTS} expectedOutputs={AND_EXP}
-            highlight={inp}
-          />
-        </div>
-        <p className="db-section-sub">
-          Each cell shows whether the AND neuron fires (green) or stays silent (dark) at that
-          point in 2-D input space. The dashed line is the decision boundary w₁x₁ + w₂x₂ = θ.
-          A single straight line separates all 0-outputs from the 1-output. Select any input
-          and fire it to see exactly where it falls relative to the boundary.
-        </p>
-      </div>
-
-      {history.length > 0 && (
-        <div className="nn-history">
-          <div className="nn-history-title">AND TRUTH TABLE — YOUR RESULTS:</div>
-          <div className="nn-history-row">
-            {INPUTS.map((i, idx) => {
-              const f = history.find(h => h.inp[0] === i[0] && h.inp[1] === i[1]);
-              return (
-                <div key={idx} className={`nn-hist-cell ${f ? 'nn-hist-ok' : 'nn-hist-empty'}`}>
-                  <div className="nn-hist-in">[{i[0]},{i[1]}]</div>
-                  <div className="nn-hist-out">{f ? f.out : '—'}</div>
-                  <div className="nn-hist-exp">expect {AND_EXP[idx]}</div>
-                </div>
-              );
-            })}
-          </div>
-          {history.length === 4 && (
-            <div className="nn-history-done">
-              ✓ AND mapped. Go to SYNAPSE — same architecture, your task: build OR.
-            </div>
-          )}
-        </div>
-      )}
-
-      <AwareStrip notes={PG_NOTES} />
     </div>
   );
 };
 
-// ── SYNAPSE ─────────────────────────────────────────────────────────────────────
-const SYN_NOTES = [
-  { id: 'a', text: 'OR fires when AT LEAST one input is 1. Sum is 1 for [0,1] and [1,0]. Your threshold must accept 1 but reject 0.' },
-  { id: 'b', text: 'One working solution: w₁=1, w₂=1, θ=0.5. The threshold sits between 0 (no inputs) and 1 (at least one input).' },
-  { id: 'c', text: 'AND used θ=1.5. OR uses θ≈0.5. The weights stay the same. The threshold defines the gate — not the weights.' },
-  { id: 'd', text: 'Try θ=0. Everything fires — even [0,0]. Too low. Try θ=1.5. Same as AND — too high. The answer is between them.' },
-];
+// ── PLAYGROUND ────────────────────────────────────────────────────────────────
+export const S1E1Playground: React.FC = () => {
+  const [pts, setPts] = useState<[number, number][]>([]);
+  const [res, setRes] = useState(true);
+  const svgRef = useRef<SVGSVGElement>(null!);
+  const fit = ols(pts);
+  const { drag, onDown, onMove, onUp } = useDrag(pts, setPts, svgRef);
 
-interface SynState { w1: number; w2: number; theta: number; }
+  const handleClick = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    if (drag !== null) return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (VW / r.width);
+    const sy = (e.clientY - r.top) * (VH / r.height);
+    if (sx < ML || sx > ML + PW || sy < MT || sy > MT + PH) return;
+    setPts(prev => [...prev, [
+      clamp((sx - ML) / PW * DX, 0.1, DX - 0.1),
+      clamp((MT + PH - sy) / PH * DY, 0.1, DY - 0.1),
+    ]]);
+  }, [drag]);
 
-export const S1E1Synapse: React.FC = () => {
-  const [ws, setWs] = useState<SynState>({ w1: 0, w2: 0, theta: 0 });
-  const upd = (p: Partial<SynState>) => setWs(s => ({ ...s, ...p }));
-  const reset = () => setWs({ w1: 0, w2: 0, theta: 0 });
-
-  // Live predictions — recomputed on every slider change, no button press needed
-  const live = INPUTS.map((inp, i) => {
-    const z = ws.w1 * inp[0] + ws.w2 * inp[1];
-    const out = z >= ws.theta ? 1 : 0;
-    return { inp, z, out, pass: out === OR_EXP[i] };
-  });
-  const liveScore = live.filter(r => r.pass).length;
-  const liveSolved = liveScore === 4;
+  const handleCtx = useCallback((i: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    setPts(prev => prev.filter((_, idx) => idx !== i));
+  }, []);
 
   return (
-    <div className="ml-synapse">
-      <div className="syn-intro">
-        <div className="syn-intro-lead">Synapse · Build OR</div>
-        <p className="syn-intro-body">
-          Same architecture as AND — one neuron, two inputs, one threshold. Adjust w₁, w₂,
-          and θ until the decision boundary correctly separates all four OR inputs.
-          The boundary and predictions update in real-time as you move the sliders.
-          Hint: you may not need to touch the weights at all.
-        </p>
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">Build your own dataset.</h2>
+        <p className="mlv-sub">Click to add points · Right-click a point to remove · Drag to reposition.</p>
       </div>
 
-      {/* Target truth table */}
-      <div className="s1e1-target">
-        <span className="s1e1-target-label">TARGET: OR GATE</span>
-        <div className="s1e1-target-row">
-          {INPUTS.map((inp, i) => (
-            <div key={i} className={`s1e1-tc ${OR_EXP[i] ? 's1e1-tc-1' : 's1e1-tc-0'}`}>
-              <div className="s1e1-tc-inp">[{inp[0]},{inp[1]}]</div>
-              <div className="s1e1-tc-exp">{OR_EXP[i]}</div>
-            </div>
-          ))}
-        </div>
+      <div className="mlv-canvas" style={{ position: 'relative' }}>
+        {pts.length === 0 && <div className="mlv-empty">Click anywhere on the chart to place a point</div>}
+        <Chart pts={pts} fit={fit} residuals={res && pts.length >= 2} svgRef={svgRef}
+          drag={drag} onDown={onDown} onMove={onMove} onUp={onUp}
+          onClick={handleClick} onCtx={handleCtx} />
       </div>
 
-      {/* syn-layout: left = live decision boundary, right = sliders */}
-      <div className="syn-layout">
-        <div className="syn-visual">
-          <DecisionBoundaryPlot
-            w1={ws.w1} w2={ws.w2} theta={ws.theta}
-            inputs={INPUTS} expectedOutputs={OR_EXP}
-          />
-        </div>
-        <div className="syn-controls">
-          <div className="wire-group">
-            <div className="wire-group-title">INPUT WEIGHTS</div>
-            <Slider label="w₁" sub="weight for x₁" val={ws.w1} min={-5} max={5} step={0.5} onChange={v => upd({ w1: v })} />
-            <Slider label="w₂" sub="weight for x₂" val={ws.w2} min={-5} max={5} step={0.5} onChange={v => upd({ w2: v })} />
-          </div>
-          <div className="wire-group">
-            <div className="wire-group-title">THRESHOLD θ</div>
-            <Slider label="θ" sub="firing threshold" val={ws.theta} min={-2} max={4} step={0.5} onChange={v => upd({ theta: v })} />
-          </div>
+      {pts.length >= 2 && <Metrics fit={fit} n={pts.length} />}
 
-          {/* Live score badge */}
-          <div className={`db-live-score ${liveSolved ? 'db-live-score-ok' : ''}`}>
-            <span className="db-live-score-n">{liveScore}/4</span>
-            <span className="db-live-score-lbl">{liveSolved ? '✓ OR SOLVED' : 'CORRECT'}</span>
-          </div>
-
-          <div className="syn-actions">
-            <button type="button" className="syn-reset-btn" onClick={reset}>RESET</button>
-          </div>
-        </div>
+      <div className="mlv-ctrl-row">
+        <button type="button" className={`mlv-toggle${res ? ' mlv-toggle-on' : ''}`}
+          onClick={() => setRes(v => !v)}>
+          {res ? '◉ RESIDUALS' : '○ RESIDUALS'}
+        </button>
+        <button type="button" className="mlv-ghost"
+          onClick={() => setPts([])} disabled={pts.length === 0}>CLEAR</button>
       </div>
 
-      {/* Live result grid — every cell updates instantly */}
-      <div className="db-live-grid">
-        {live.map((r, i) => (
-          <div key={i} className={`db-live-cell ${r.pass ? 'db-live-cell-ok' : 'db-live-cell-ng'}`}>
-            <div className="db-live-cell-in">[{r.inp[0]},{r.inp[1]}]</div>
-            <div className="db-live-cell-out">{r.out}</div>
-            <div className="db-live-cell-z">z={r.z.toFixed(1)} · exp {OR_EXP[i]}</div>
-          </div>
-        ))}
-      </div>
-
-      {liveSolved && (
-        <div className="db-solved">
-          <strong>✓ SOLVED.</strong> AND and OR share the exact same weights — only θ changed:
-          1.5 for AND, ~0.5 for OR. The <strong>threshold defines the gate</strong>, not the weights.
-          In Episode 2 you hit the wall: no single θ can solve XOR. Its four outputs cannot
-          be separated by any straight line. That is why hidden layers exist.
+      {pts.length >= 4 && (
+        <div className="mlv-insight">
+          <span className="mlv-insight-icon">◎</span>
+          <span>Try placing one point far from the cluster. A single extreme outlier can drag the whole line toward it — linear regression has no built-in outlier resistance.</span>
         </div>
       )}
 
-      <AwareStrip notes={SYN_NOTES} />
+      <div className="mlv-concepts">
+        {([
+          { icon: '↗', text: 'A positive β₁ means y increases with x. Negative β₁: y decreases. β₁ near zero: no detectable linear relationship.' },
+          { icon: '⊕', text: 'RSS amplifies large errors (they are squared). One far outlier contributes more to RSS than many small errors combined.' },
+          { icon: 'n', text: 'With only 2 points R²=1 always — any two points define a unique line. Add more points to get a meaningful R² estimate.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ── SYNAPSE ───────────────────────────────────────────────────────────────────
+const CHAL: [number, number][] = [
+  [1, 3], [2, 2.5], [3, 4.2], [5, 5.1], [6, 6.8], [7, 6.3], [9, 8.4], [10, 9.1],
+];
+
+export const S1E1Synapse: React.FC = () => {
+  const [b1, setB1] = useState(0);
+  const [b0, setB0] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+
+  const opt = ols(CHAL);
+  const yourRss = CHAL.reduce((s, [x, y]) => { const e = y - (b1 * x + b0); return s + e * e; }, 0);
+  const closeness = opt.rss > 0 ? Math.max(0, 1 - (yourRss - opt.rss) / Math.max(opt.rss, 0.01)) : 1;
+  const solved = closeness >= 0.95;
+
+  return (
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">Find the line yourself.</h2>
+        <p className="mlv-sub">Adjust slope and intercept to minimize RSS. Match the OLS solution within 5%.</p>
+      </div>
+
+      <div className="mlv-syn-layout">
+        <div className="mlv-syn-visual">
+          <svg viewBox={`0 0 ${VW} ${VH}`} className="mlv-svg">
+            <defs><clipPath id="syn-clip"><rect x={ML} y={MT} width={PW} height={PH} /></clipPath></defs>
+            {TICKS.map(v => (
+              <g key={v}>
+                <line x1={px(v)} y1={MT} x2={px(v)} y2={MT + PH} className="mlv-grid" />
+                <line x1={ML} y1={py(v)} x2={ML + PW} y2={py(v)} className="mlv-grid" />
+                <text x={px(v)} y={MT + PH + 16} className="mlv-tick" textAnchor="middle">{v}</text>
+                {v > 0 && <text x={ML - 7} y={py(v) + 4} className="mlv-tick" textAnchor="end">{v}</text>}
+              </g>
+            ))}
+            <line x1={ML} y1={MT} x2={ML} y2={MT + PH} className="mlv-axis" />
+            <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} className="mlv-axis" />
+
+            {CHAL.map(([x, y], i) => (
+              <line key={i} clipPath="url(#syn-clip)"
+                x1={px(x)} y1={py(y)} x2={px(x)} y2={py(b1 * x + b0)}
+                className="mlv-residual" />
+            ))}
+
+            {revealed && (
+              <line clipPath="url(#syn-clip)"
+                x1={px(0)} y1={py(opt.b0)} x2={px(DX)} y2={py(opt.b1 * DX + opt.b0)}
+                className="mlv-regline-opt" />
+            )}
+
+            <line clipPath="url(#syn-clip)"
+              x1={px(0)} y1={py(b0)} x2={px(DX)} y2={py(b1 * DX + b0)}
+              className="mlv-regline-yours" />
+
+            {CHAL.map(([x, y], i) => (
+              <circle key={i} cx={px(x)} cy={py(y)} r={7} className="mlv-pt" />
+            ))}
+          </svg>
+        </div>
+
+        <div className="mlv-syn-ctrl">
+          <div className="mlv-syn-sliders">
+            <div className="mlv-syn-group">
+              <div className="mlv-syn-group-label">
+                <span>β₁ — slope</span><span className="mlv-syn-val">{b1.toFixed(2)}</span>
+              </div>
+              <input type="range" className="mlv-slider" min={-3} max={3} step={0.05}
+                value={b1} onChange={e => setB1(parseFloat(e.target.value))} />
+            </div>
+            <div className="mlv-syn-group">
+              <div className="mlv-syn-group-label">
+                <span>β₀ — intercept</span><span className="mlv-syn-val">{b0.toFixed(2)}</span>
+              </div>
+              <input type="range" className="mlv-slider" min={-5} max={10} step={0.1}
+                value={b0} onChange={e => setB0(parseFloat(e.target.value))} />
+            </div>
+          </div>
+
+          <div className="mlv-syn-rss">
+            <div className="mlv-syn-rss-row">
+              <span>YOUR RSS</span>
+              <span className="mlv-syn-rss-n">{yourRss.toFixed(2)}</span>
+            </div>
+            <div className="mlv-syn-rss-row">
+              <span>OPTIMAL RSS</span>
+              <span className="mlv-syn-rss-n mlv-syn-rss-opt">{opt.rss.toFixed(2)}</span>
+            </div>
+            <div className="mlv-syn-prog-label">
+              <span>CLOSENESS</span>
+              <span className={solved ? 'mlv-syn-prog-ok' : ''}>{(closeness * 100).toFixed(0)}%</span>
+            </div>
+            <div className="mlv-syn-prog-track">
+              <div className={`mlv-syn-prog-bar${solved ? ' mlv-syn-prog-bar-ok' : ''}`}
+                style={{ width: `${Math.min(100, closeness * 100)}%` }} />
+            </div>
+          </div>
+
+          {solved && (
+            <div className="mlv-syn-solved">
+              <div className="mlv-syn-solved-title">✓ SOLVED</div>
+              <p>OLS optimal: ŷ = {opt.b1.toFixed(3)}x {opt.b0 >= 0 ? '+' : '−'} {Math.abs(opt.b0).toFixed(3)}</p>
+              {!revealed && (
+                <button type="button" className="mlv-toggle mlv-toggle-on"
+                  onClick={() => setRevealed(true)}>OVERLAY OLS LINE</button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,616 +1,374 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import type { Arc, Episode } from '../../../types';
-import { AwareStrip, Slider } from './MLShared';
 
-// ── Pre-trained 2→2→1 XOR network ─────────────────────────────────────────────
-const PG_W = [[20, 20], [20, 20]] as number[][];   // [hidden][input]
-const PG_B = [-10, -30] as number[];
-const PG_V = [20, -20] as number[];
-const PG_C = -10;
+// ── 2D scatter layout ─────────────────────────────────────────────────────────
+const VW = 500, VH = 300, ML = 46, MR = 18, MT = 18, MB = 36;
+const PW = VW - ML - MR; // 436
+const PH = VH - MT - MB; // 246
+const D = 4; // domain: [-4, 4]^2
 
-function sig(x: number) { return 1 / (1 + Math.exp(-x)); }
-interface NNResult { h: [number, number]; out: number }
+const px = (x: number) => ML + ((x + D) / (2 * D)) * PW;
+const py = (y: number) => MT + PH - ((y + D) / (2 * D)) * PH;
+const toDataX = (sx: number, rect: DOMRect) => ((sx - rect.left) * (VW / rect.width) - ML) / PW * (2 * D) - D;
+const toDataY = (sy: number, rect: DOMRect) => (MT + PH - (sy - rect.top) * (VH / rect.height)) / PH * (2 * D) - D;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function fwd(w: number[][], b: number[], v: number[], c: number, x1: number, x2: number): NNResult {
-  const h: [number, number] = [
-    sig(w[0][0] * x1 + w[0][1] * x2 + b[0]),
-    sig(w[1][0] * x1 + w[1][1] * x2 + b[1]),
-  ];
-  return { h, out: sig(v[0] * h[0] + v[1] * h[1] + c) };
-}
+// ── Logistic regression ───────────────────────────────────────────────────────
+function sig(z: number) { return 1 / (1 + Math.exp(-z)); }
 
-const NP = {
-  inp: [{ x: 90, y: 157 }, { x: 90, y: 237 }],
-  hid: [{ x: 375, y: 137 }, { x: 375, y: 257 }],
-  out: [{ x: 650, y: 197 }],
-};
+interface LRW { b0: number; b1: number; b2: number }
 
-const XOR_INPUTS: [number, number][] = [[0, 0], [0, 1], [1, 0], [1, 1]];
-const XOR_EXP = [0, 1, 1, 0];
-
-// ── SIGNAL ─────────────────────────────────────────────────────────────────────
-export const S1E2Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = ({ episode }) => (
-  <div className="ml-signal">
-    <div className="ml-manifesto">
-      <div className="ml-mani-eyebrow">// DEPTH · S1E2 · {episode?.title ?? 'WHY LAYERS EXIST'}</div>
-      <h2 className="ml-mani-h">
-        One neuron draws one line.
-        <br />
-        <em className="ml-mani-em">Some problems need curves.</em>
-      </h2>
-      <p className="ml-mani-p">
-        Johan Liebert could manipulate anyone — but one person was never enough.
-        True power required networks of influence: layers of manipulation, each node depending
-        on another's output. A single connection could be cut. A web could not.
-        The same principle broke open the XOR crisis of 1969 and resurrected neural networks.
-      </p>
-    </div>
-
-    <div className="ml-sec-hdr">
-      <span className="ml-sec-id">01</span>
-      <span className="ml-sec-ttl">THE XOR PROBLEM</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e2-xor-visual">
-      <div className="s1e2-xv-title">XOR TRUTH TABLE — FOUR POINTS IN 2D SPACE</div>
-      <div className="s1e2-points">
-        {([[[0,0],0],[[0,1],1],[[1,0],1],[[1,1],0]] as [[number,number],number][]).map(([inp, exp]) => (
-          <div key={`${inp[0]}${inp[1]}`} className={`s1e2-pt ${exp ? 's1e2-pt-1' : 's1e2-pt-0'}`}>
-            <div className="s1e2-pt-inp">[{inp[0]}, {inp[1]}]</div>
-            <div className="s1e2-pt-out">{exp}</div>
-          </div>
-        ))}
-      </div>
-      <p className="s1e2-xv-body">
-        Plot the four XOR inputs in 2D space. The "1" outputs are at opposite corners — (0,1) and (1,0).
-        The "0" outputs are at the other two corners — (0,0) and (1,1). Try drawing a single straight
-        line that separates the 1s from the 0s. You cannot. This is the formal definition of linear
-        non-separability. Minsky and Papert proved in 1969 that no single-layer perceptron can solve it.
-        AI research stagnated for 15 years.
-      </p>
-    </div>
-
-    <div className="ml-sec-hdr ml-sec-hdr-spaced">
-      <span className="ml-sec-id">02</span>
-      <span className="ml-sec-ttl">THE HIDDEN LAYER SOLUTION</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e2-roles">
-      <div className="s1e2-role">
-        <div className="s1e2-role-tag">H1 · ROLE DISCOVERED</div>
-        <div className="s1e2-role-name">The OR Detector</div>
-        <p className="s1e2-role-body">
-          With weights ≈+20, +20 and bias ≈−10, H1 fires when at least one input is 1.
-          It computes OR. No one programmed this — backpropagation discovered it automatically
-          as the specialization that minimizes the loss over all four training examples.
-        </p>
-      </div>
-      <div className="s1e2-role">
-        <div className="s1e2-role-tag">H2 · ROLE DISCOVERED</div>
-        <div className="s1e2-role-name">The AND Detector</div>
-        <p className="s1e2-role-body">
-          With weights ≈+20, +20 and bias ≈−30, H2 fires only when both inputs are 1.
-          It computes AND. The large negative bias makes it reluctant — it needs a much
-          stronger combined signal. The output neuron then suppresses H2 with a −20 weight.
-        </p>
-      </div>
-    </div>
-    <div className="ml-manifesto" style={{ marginTop: '1rem', marginBottom: '1.5rem' }}>
-      <div className="ml-mani-eyebrow">// THE KEY INSIGHT</div>
-      <p className="ml-mani-p">
-        XOR = OR AND NOT(AND). The hidden layer transforms (x₁, x₂) into a new 2D space
-        (h₁, h₂) where the outputs become linearly separable. The output neuron draws a
-        straight line through this transformed space and gets XOR right. Depth manufactures
-        separability from scratch.
-      </p>
-    </div>
-
-    <div className="ml-sec-hdr ml-sec-hdr-spaced">
-      <span className="ml-sec-id">03</span>
-      <span className="ml-sec-ttl">THE SIGMOID ACTIVATION</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-formula-block">
-      <div className="s1e1-formula-line">
-        <span className="s1e1-fv">σ(z)</span>
-        <span className="s1e1-fo">&nbsp;=&nbsp;</span>
-        <span className="s1e1-fo">1 / (1 + e</span>
-        <span className="s1e1-fv">⁻ᶻ</span>
-        <span className="s1e1-fo">)</span>
-      </div>
-      <div className="s1e1-worked">
-        <div className="s1e1-worked-title">WHY SIGMOID INSTEAD OF THE STEP FUNCTION?</div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">The McCulloch-Pitts step function is not differentiable.</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">Backpropagation (Episode 3) requires gradients everywhere.</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">Sigmoid is a smooth S-curve: output squashed into (0, 1).</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">Large magnitude weights push it close to 0 or 1 anyway.</span>
-        </div>
-      </div>
-    </div>
-
-    <div className="ml-callout">
-      <div className="ml-callout-label">YOUR MISSION THIS EPISODE:</div>
-      <div className="ml-callout-items">
-        <span>Run all 4 XOR inputs in Playground — see H1 and H2 specialize</span>
-        <span>Observe: H2 barely activates on [0,1] — the bias suppresses it</span>
-        <span>Build your own XOR network in Synapse — find the weights yourself</span>
-        <span>Notice: you need a negative output weight to suppress H2's AND signal</span>
-      </div>
-    </div>
-  </div>
-);
-
-// ── PLAYGROUND SVG ─────────────────────────────────────────────────────────────
-const PlaygroundSVG: React.FC<{ result: NNResult | null; inp: [number, number]; k: number }> = ({ result, inp, k }) => {
-  function nCls(a: number, base: string) {
-    if (a < 0) return base;
-    return `${base} ${a > 0.5 ? 'nn-hi' : 'nn-lo'}`;
-  }
-
-  return (
-    <svg key={k} viewBox="0 0 740 345" className="nn-svg">
-      <text x={90}  y={44} className="nn-lbl" textAnchor="middle">INPUT</text>
-      <text x={375} y={44} className="nn-lbl" textAnchor="middle">HIDDEN</text>
-      <text x={650} y={44} className="nn-lbl" textAnchor="middle">OUTPUT</text>
-
-      {NP.inp.map((ip, ii) =>
-        NP.hid.map((hp, hi) => {
-          const w = PG_W[hi][ii];
-          return (
-            <line key={`ih-${ii}-${hi}`}
-              x1={ip.x + 24} y1={ip.y} x2={hp.x - 24} y2={hp.y}
-              className={`nn-e ${w > 0 ? 'nn-e-p' : 'nn-e-n'} ${result ? 'nn-e-fire' : ''}`}
-            />
-          );
-        })
-      )}
-      {NP.hid.map((hp, hi) =>
-        NP.out.map((op) => {
-          const w = PG_V[hi];
-          return (
-            <line key={`ho-${hi}`}
-              x1={hp.x + 24} y1={hp.y} x2={op.x - 28} y2={op.y}
-              className={`nn-e ${w > 0 ? 'nn-e-p' : 'nn-e-n'} ${result ? 'nn-e-fire nn-e-fire2' : ''}`}
-            />
-          );
-        })
-      )}
-
-      {NP.inp.map((p, i) => (
-        <g key={`ni-${i}`}>
-          <circle cx={p.x} cy={p.y} r={24} className={nCls(result ? inp[i] : -1, 'nn-nd nn-nd-i')} />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-            {result ? inp[i] : `x${i + 1}`}
-          </text>
-          <text x={p.x} y={p.y + 38} textAnchor="middle" className="nn-ns">IN{i + 1}</text>
-        </g>
-      ))}
-      {NP.hid.map((p, i) => (
-        <g key={`nh-${i}`}>
-          <circle cx={p.x} cy={p.y} r={24} className={nCls(result?.h[i] ?? -1, 'nn-nd nn-nd-h')} />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-            {result ? result.h[i].toFixed(2) : ['H1', 'H2'][i]}
-          </text>
-          <text x={p.x} y={p.y + 38} textAnchor="middle" className="nn-ns">H{i + 1}</text>
-        </g>
-      ))}
-      {NP.out.map((p) => (
-        <g key="no">
-          <circle cx={p.x} cy={p.y} r={28} className={nCls(result?.out ?? -1, 'nn-nd nn-nd-o')} />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">
-            {result ? result.out.toFixed(3) : 'ŷ'}
-          </text>
-          <text x={p.x} y={p.y + 43} textAnchor="middle" className="nn-ns">OUTPUT</text>
-          {result && (
-            <text x={p.x} y={p.y - 46} textAnchor="middle"
-              className={`nn-verdict ${result.out > 0.5 ? 'nn-verdict-1' : 'nn-verdict-0'}`}>
-              {result.out > 0.5 ? '→ 1' : '→ 0'}
-            </text>
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-};
-
-const PG_NOTES = [
-  { id: 'a', text: 'H1 acts as OR, H2 as AND — neither was programmed. Backpropagation discovered these roles automatically from 4 examples.' },
-  { id: 'b', text: 'The edge from H2 (AND) to output carries weight −20. Negative weights suppress: the output is silenced when both inputs fire.' },
-  { id: 'c', text: "H2's large negative bias (−30) makes it reluctant to fire — it needs both inputs at 1 simultaneously. Try [0,1]: H2 barely activates." },
-  { id: 'd', text: 'Output rounds to 0 or 1 at threshold 0.5. A raw value of 0.003 and 0.997 are both correct — confidence is a bonus, not the goal.' },
-];
-
-export const S1E2Playground: React.FC = () => {
-  const [selectedInp, setSelectedInp] = useState<[number, number] | null>(null);
-  const [result, setResult] = useState<NNResult | null>(null);
-  const [svgKey, setSvgKey] = useState(0);
-  const [history, setHistory] = useState<{ inp: [number, number]; out: number }[]>([]);
-
-  const run = () => {
-    if (!selectedInp) return;
-    const res = fwd(PG_W, PG_B, PG_V, PG_C, selectedInp[0], selectedInp[1]);
-    setResult(res); setSvgKey(k => k + 1);
-    setHistory(prev =>
-      prev.some(x => x.inp[0] === selectedInp[0] && x.inp[1] === selectedInp[1]) ? prev
-        : [...prev, { inp: selectedInp, out: res.out }]
-    );
-  };
-
-  const selectInp = (inp: [number, number]) => { setSelectedInp(inp); setResult(null); };
-  const expIdx = selectedInp ? XOR_INPUTS.findIndex(x => x[0] === selectedInp[0] && x[1] === selectedInp[1]) : -1;
-
-  return (
-    <div className="ml-playground">
-      <div className="pg-intro">
-        <div className="pg-intro-lead">The XOR Network</div>
-        <p className="pg-intro-body">
-          A pre-trained 2→2→1 network that solves XOR. Watch H1 and H2 specialize into
-          different detectors as the signal flows through. After you've mapped all 4 inputs,
-          go to SYNAPSE and build it yourself from scratch.
-        </p>
-      </div>
-
-      <div className="xor-box">
-        <div className="xor-box-left">
-          <div className="xor-box-title">THE XOR PROBLEM</div>
-          <div className="xor-grid">
-            <div className="xor-cell xor-f">0 XOR 0 = <strong>0</strong></div>
-            <div className="xor-cell xor-t">0 XOR 1 = <strong>1</strong></div>
-            <div className="xor-cell xor-t">1 XOR 0 = <strong>1</strong></div>
-            <div className="xor-cell xor-f">1 XOR 1 = <strong>0</strong></div>
-          </div>
-        </div>
-        <div className="xor-box-right">
-          <div className="xor-note-title">Why it needs layers</div>
-          <p className="xor-note-body">
-            A single neuron draws one straight line to separate outputs. No straight line can
-            separate XOR. Hidden layers let the network draw curved, non-linear decision boundaries.
-          </p>
-        </div>
-      </div>
-
-      <div className="pg-inp-row">
-        <span className="pg-inp-label">SELECT INPUT:</span>
-        {XOR_INPUTS.map((inp, i) => (
-          <button type="button" key={i}
-            className={`pg-inp-btn ${selectedInp?.[0] === inp[0] && selectedInp?.[1] === inp[1] ? 'pg-inp-btn-on' : ''}`}
-            onClick={() => selectInp(inp)}
-          >
-            [{inp[0]}, {inp[1]}]
-            <span className="pg-inp-hint">expect {XOR_EXP[i]}</span>
-          </button>
-        ))}
-        <button type="button"
-          className={`pg-run-btn ${!selectedInp ? 'pg-run-btn-dim' : ''}`}
-          onClick={run} disabled={!selectedInp}
-        >
-          RUN FORWARD PASS →
-        </button>
-      </div>
-
-      <div className="nn-stage">
-        <PlaygroundSVG result={result} inp={selectedInp ?? [0, 0]} k={svgKey} />
-        {result && (
-          <div className="nn-result-bar">
-            <span className="nn-rb-label">raw: {result.out.toFixed(5)}</span>
-            <span className={`nn-rb-verdict ${result.out > 0.5 ? 'nn-rb-1' : 'nn-rb-0'}`}>
-              → rounds to {result.out > 0.5 ? 1 : 0}
-              {expIdx >= 0 ? `  (expected ${XOR_EXP[expIdx]})` : ''}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {history.length > 0 && (
-        <div className="nn-history">
-          <div className="nn-history-title">RESULTS SO FAR:</div>
-          <div className="nn-history-row">
-            {XOR_INPUTS.map((inp, i) => {
-              const found = history.find(x => x.inp[0] === inp[0] && x.inp[1] === inp[1]);
-              return (
-                <div key={i} className={`nn-hist-cell ${found ? 'nn-hist-ok' : 'nn-hist-empty'}`}>
-                  <div className="nn-hist-in">[{inp[0]},{inp[1]}]</div>
-                  <div className="nn-hist-out">{found ? found.out.toFixed(3) : '—'}</div>
-                  <div className="nn-hist-exp">expect {XOR_EXP[i]}</div>
-                </div>
-              );
-            })}
-          </div>
-          {history.length === 4 && (
-            <div className="nn-history-done">✓ All 4 inputs verified. Now — go to SYNAPSE and build it yourself.</div>
-          )}
-        </div>
-      )}
-      <AwareStrip notes={PG_NOTES} />
-    </div>
-  );
-};
-
-// ── SYNAPSE (build from scratch) ──────────────────────────────────────────────
-interface WState {
-  w: [[number, number], [number, number]];
-  b: [number, number];
-  v: [number, number];
-  c: number;
-}
-const W_INIT: WState = { w: [[0, 0], [0, 0]], b: [0, 0], v: [0, 0], c: 0 };
-
-const WireSVG: React.FC<{ w: number[][]; v: number[] }> = ({ w, v }) => {
-  function eCls(weight: number) {
-    const abs = Math.abs(weight);
-    const thick = abs >= 12 ? 'wire-tk' : abs >= 4 ? 'wire-md' : 'wire-th';
-    const col = weight > 1 ? 'nn-e-p' : weight < -1 ? 'nn-e-n' : 'nn-e-z';
-    return `nn-e ${col} ${thick}`;
-  }
-  return (
-    <svg viewBox="0 0 740 345" className="nn-svg">
-      <text x={90}  y={44} className="nn-lbl" textAnchor="middle">INPUT</text>
-      <text x={375} y={44} className="nn-lbl" textAnchor="middle">HIDDEN</text>
-      <text x={650} y={44} className="nn-lbl" textAnchor="middle">OUTPUT</text>
-      {NP.inp.map((ip, ii) =>
-        NP.hid.map((hp, hi) => (
-          <line key={`ih-${ii}-${hi}`} x1={ip.x + 24} y1={ip.y} x2={hp.x - 24} y2={hp.y} className={eCls(w[hi][ii])} />
-        ))
-      )}
-      {NP.hid.map((hp, hi) =>
-        NP.out.map((op) => (
-          <line key={`ho-${hi}`} x1={hp.x + 24} y1={hp.y} x2={op.x - 28} y2={op.y} className={eCls(v[hi])} />
-        ))
-      )}
-      {NP.inp.map((p, i) => (
-        <g key={`ni-${i}`}>
-          <circle cx={p.x} cy={p.y} r={24} className="nn-nd nn-nd-i" />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">x{i + 1}</text>
-          <text x={p.x} y={p.y + 38} textAnchor="middle" className="nn-ns">IN{i + 1}</text>
-        </g>
-      ))}
-      {NP.hid.map((p, i) => (
-        <g key={`nh-${i}`}>
-          <circle cx={p.x} cy={p.y} r={24} className="nn-nd nn-nd-h" />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">H{i + 1}</text>
-        </g>
-      ))}
-      {NP.out.map((p) => (
-        <g key="no">
-          <circle cx={p.x} cy={p.y} r={28} className="nn-nd nn-nd-o" />
-          <text x={p.x} y={p.y + 1} textAnchor="middle" dominantBaseline="middle" className="nn-nv">ŷ</text>
-          <text x={p.x} y={p.y + 43} textAnchor="middle" className="nn-ns">OUTPUT</text>
-        </g>
-      ))}
-    </svg>
-  );
-};
-
-// ── Hidden Space Plot ───────────────────────────────────────────────────────────
-// Shows two SVG scatter plots side-by-side:
-//   Left  = original (x₁, x₂) space — XOR is not linearly separable here.
-//   Right = hidden (h₁, h₂) space — becomes separable with the right weights.
-// The output neuron's decision boundary is drawn on the right plot.
-const HS_VW = 210, HS_VH = 195;
-const HS_ML = 34, HS_MT = 24, HS_PW = 158, HS_PH = 142;
-
-function hsX(v: number) { return HS_ML + v * HS_PW; }
-function hsY(v: number) { return HS_MT + HS_PH - v * HS_PH; }
-
-interface HSPoint { a: number; b: number; label: number; inp: string }
-interface HSPlotProps {
-  title: string;
-  points: HSPoint[];
-  bW1?: number; bW2?: number; bBias?: number;
-  showBnd?: boolean;
-  axisA?: string; axisB?: string;
-}
-
-const HSPlot: React.FC<HSPlotProps> = ({
-  title, points, bW1 = 0, bW2 = 0, bBias = 0, showBnd = false,
-  axisA = 'h₁', axisB = 'h₂',
-}) => {
-  const hasBnd = showBnd && (Math.abs(bW2) > 0.001 || Math.abs(bW1) > 0.001);
-  let lx1 = 0, ly1 = 0, lx2 = 0, ly2 = 0;
-  if (hasBnd) {
-    if (Math.abs(bW2) > 0.001) {
-      lx1 = hsX(-4); ly1 = hsY((-bBias - bW1 * (-4)) / bW2);
-      lx2 = hsX(4);  ly2 = hsY((-bBias - bW1 * 4) / bW2);
-    } else {
-      const al = -bBias / bW1;
-      lx1 = lx2 = hsX(al);
-      ly1 = hsY(-4); ly2 = hsY(4);
+function fitLR(pts: { x: number; y: number; label: 0 | 1 }[], iters = 400, lr = 0.1): LRW {
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let it = 0; it < iters; it++) {
+    let d0 = 0, d1 = 0, d2 = 0;
+    for (const p of pts) {
+      const e = sig(b0 + b1 * p.x + b2 * p.y) - p.label;
+      d0 += e; d1 += e * p.x; d2 += e * p.y;
     }
+    const n = pts.length;
+    b0 -= lr * d0 / n; b1 -= lr * d1 / n; b2 -= lr * d2 / n;
   }
+  return { b0, b1, b2 };
+}
+
+function lrAcc(pts: { x: number; y: number; label: 0 | 1 }[], w: LRW) {
+  return pts.filter(p => (sig(w.b0 + w.b1 * p.x + w.b2 * p.y) >= 0.5 ? 1 : 0) === p.label).length / pts.length;
+}
+
+const SEED: { x: number; y: number; label: 0 | 1 }[] = [
+  { x: -2.8, y: -2.1, label: 0 }, { x: -1.5, y: -2.8, label: 0 }, { x: -2.2, y: -0.9, label: 0 },
+  { x: -3.2, y: 0.5, label: 0 }, { x: -0.8, y: -2.2, label: 0 }, { x: -1.9, y: 0.2, label: 0 },
+  { x: 2.1, y: 1.8, label: 1 }, { x: 3.0, y: 0.8, label: 1 }, { x: 1.5, y: 2.6, label: 1 },
+  { x: 2.8, y: -0.3, label: 1 }, { x: 1.2, y: 1.2, label: 1 }, { x: 3.2, y: 2.2, label: 1 },
+];
+
+// ── Sigmoid curve constants ───────────────────────────────────────────────────
+const SW = 260, SH = 190, SML = 38, SMB = 30, SMT = 10, SMR = 10;
+const SPW = SW - SML - SMR, SPH = SH - SMT - SMB;
+const ZR = 6;
+
+const sigX = (z: number) => SML + ((z + ZR) / (2 * ZR)) * SPW;
+const sigY = (p: number) => SMT + SPH - p * SPH;
+
+const SIG_PATH = (() => {
+  const N = 80;
+  return Array.from({ length: N + 1 }, (_, i) => {
+    const z = -ZR + i * (2 * ZR) / N;
+    return `${i === 0 ? 'M' : 'L'}${sigX(z).toFixed(1)},${sigY(sig(z)).toFixed(1)}`;
+  }).join(' ');
+})();
+
+// ── Shared scatter SVG ────────────────────────────────────────────────────────
+const ScatterSVG: React.FC<{
+  pts: { x: number; y: number; label: 0 | 1 }[];
+  w: LRW | null;
+  svgRef?: React.RefObject<SVGSVGElement>;
+  onClick?: (e: React.MouseEvent<SVGSVGElement>) => void;
+  onCtx?: (i: number, e: React.MouseEvent) => void;
+  preds?: number[];
+}> = ({ pts, w, svgRef, onClick, onCtx, preds }) => {
+  const gridTicks = [-4, -2, 0, 2, 4];
+  return (
+    <svg ref={svgRef} viewBox={`0 0 ${VW} ${VH}`} className="mlv-svg"
+      onClick={onClick} style={onClick ? { cursor: 'crosshair' } : undefined}>
+      <defs><clipPath id="lg-clip"><rect x={ML} y={MT} width={PW} height={PH} /></clipPath></defs>
+
+      {gridTicks.map(v => (
+        <g key={v}>
+          <line x1={px(v)} y1={MT} x2={px(v)} y2={MT + PH} className="mlv-grid" />
+          <line x1={ML} y1={py(v)} x2={ML + PW} y2={py(v)} className="mlv-grid" />
+          <text x={px(v)} y={MT + PH + 14} className="mlv-tick" textAnchor="middle">{v}</text>
+          <text x={ML - 6} y={py(v) + 4} className="mlv-tick" textAnchor="end">{v}</text>
+        </g>
+      ))}
+      <line x1={ML} y1={MT} x2={ML} y2={MT + PH} className="mlv-axis" />
+      <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} className="mlv-axis" />
+      <text x={ML + PW / 2} y={VH - 3} className="mlv-axis-lbl" textAnchor="middle">x₁</text>
+      <text x={12} y={MT + PH / 2 + 4} className="mlv-axis-lbl" textAnchor="middle"
+        transform={`rotate(-90,12,${MT + PH / 2})`}>x₂</text>
+
+      {w && Math.abs(w.b2) > 0.01 && (
+        <line clipPath="url(#lg-clip)"
+          x1={px(-D)} y1={py(-(w.b0 + w.b1 * -D) / w.b2)}
+          x2={px(D)} y2={py(-(w.b0 + w.b1 * D) / w.b2)}
+          className="mlv-boundary" />
+      )}
+
+      {pts.map((p, i) => {
+        const wrongRing = preds && preds[i] !== p.label;
+        return (
+          <g key={i}>
+            {wrongRing && <circle cx={px(p.x)} cy={py(p.y)} r={12} className="mlv-pt-wrong-ring" />}
+            <circle cx={px(p.x)} cy={py(p.y)} r={6.5}
+              className={p.label === 1 ? 'mlv-class1-pt' : 'mlv-class0-pt'}
+              style={wrongRing ? { opacity: 0.55 } : undefined}
+              onContextMenu={onCtx ? e => { e.preventDefault(); onCtx(i, e); } : undefined}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+// ── SIGNAL ────────────────────────────────────────────────────────────────────
+export const S1E2Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = () => {
+  const [z, setZ] = useState(0);
+  const prob = sig(z);
+  const w = fitLR(SEED);
 
   return (
-    <div className="hs-plot">
-      <div className="hs-plot-title">{title}</div>
-      <svg viewBox={`0 0 ${HS_VW} ${HS_VH}`} className="hs-svg">
-        <rect x={HS_ML} y={HS_MT} width={HS_PW} height={HS_PH} className="hs-bg" />
-        <line x1={HS_ML} y1={HS_MT} x2={HS_ML} y2={HS_MT + HS_PH} className="hs-axis" />
-        <line x1={HS_ML} y1={HS_MT + HS_PH} x2={HS_ML + HS_PW} y2={HS_MT + HS_PH} className="hs-axis" />
-        {[0, 0.5, 1].map(v => (
-          <g key={v}>
-            <line x1={hsX(v)} y1={HS_MT + HS_PH} x2={hsX(v)} y2={HS_MT + HS_PH + 3} className="hs-tick" />
-            <line x1={HS_ML - 3} y1={hsY(v)} x2={HS_ML} y2={hsY(v)} className="hs-tick" />
-            <text x={hsX(v)} y={HS_MT + HS_PH + 12} className="hs-lbl" textAnchor="middle">{v}</text>
-            <text x={HS_ML - 5} y={hsY(v) + 3} className="hs-lbl" textAnchor="end">{v}</text>
-          </g>
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">
+          Logistic Regression models <em className="mlv-em">probability</em>, not a continuous value.
+        </h2>
+        <p className="mlv-sub">
+          It maps any input to P(y=1) ∈ (0, 1) using σ(z) = 1 / (1 + e⁻ᶻ). The decision boundary is where P = 0.5.
+        </p>
+      </div>
+
+      <div className="mlv-lg-split">
+        <div className="mlv-lg-left">
+          <div className="mlv-lg-panel-label">// THE SIGMOID FUNCTION</div>
+          <svg viewBox={`0 0 ${SW} ${SH}`} className="mlv-svg mlv-sig-svg">
+            {[0.25, 0.5, 0.75].map(p => (
+              <line key={p} x1={SML} y1={sigY(p)} x2={SML + SPW} y2={sigY(p)} className="mlv-grid" />
+            ))}
+            {[-4, -2, 0, 2, 4].map(zv => (
+              <line key={zv} x1={sigX(zv)} y1={SMT} x2={sigX(zv)} y2={SMT + SPH} className="mlv-grid" />
+            ))}
+            <line x1={SML} y1={SMT} x2={SML} y2={SMT + SPH} className="mlv-axis" />
+            <line x1={SML} y1={SMT + SPH} x2={SML + SPW} y2={SMT + SPH} className="mlv-axis" />
+            <line x1={SML} y1={sigY(0.5)} x2={SML + SPW} y2={sigY(0.5)}
+              className="mlv-threshold-line" strokeDasharray="4 3" />
+            <text x={SML + SPW + 3} y={sigY(0.5) + 4} className="mlv-tick" style={{ fill: 'var(--ml-acc)' }}>0.5</text>
+            {[-4, -2, 0, 2, 4].map(zv => (
+              <text key={zv} x={sigX(zv)} y={SMT + SPH + 14} className="mlv-tick" textAnchor="middle">{zv}</text>
+            ))}
+            {[0, 0.5, 1].map(p => (
+              <text key={p} x={SML - 4} y={sigY(p) + 4} className="mlv-tick" textAnchor="end">{p}</text>
+            ))}
+            <text x={SML + SPW / 2} y={SH - 2} className="mlv-axis-lbl" textAnchor="middle">z</text>
+            <text x={8} y={SMT + SPH / 2} className="mlv-axis-lbl" textAnchor="middle"
+              transform={`rotate(-90,8,${SMT + SPH / 2})`}>σ(z)</text>
+
+            <path d={SIG_PATH} className="mlv-sig-path" fill="none" />
+
+            <line x1={sigX(z)} y1={SMT} x2={sigX(z)} y2={sigY(prob)} className="mlv-sig-vline" />
+            <line x1={SML} y1={sigY(prob)} x2={sigX(z)} y2={sigY(prob)} className="mlv-sig-hline" />
+            <circle cx={sigX(z)} cy={sigY(prob)} r={5} className="mlv-sig-dot" />
+          </svg>
+
+          <div className="mlv-lg-z-ctrl">
+            <span className="mlv-lg-z-label">z =</span>
+            <input type="range" className="mlv-slider" min={-6} max={6} step={0.1}
+              value={z} onChange={e => setZ(parseFloat(e.target.value))} />
+            <span className="mlv-lg-z-val">{z.toFixed(1)}</span>
+          </div>
+          <div className={`mlv-lg-prob ${prob >= 0.5 ? 'mlv-lg-prob-1' : 'mlv-lg-prob-0'}`}>
+            σ({z.toFixed(1)}) = <strong>{prob.toFixed(4)}</strong>
+            <span className="mlv-lg-class-label">{prob >= 0.5 ? ' → CLASS 1' : ' → CLASS 0'}</span>
+          </div>
+        </div>
+
+        <div className="mlv-lg-right">
+          <div className="mlv-lg-panel-label">// DECISION BOUNDARY IN 2D</div>
+          <ScatterSVG pts={SEED} w={w} />
+        </div>
+      </div>
+
+      <div className="mlv-concepts">
+        {([
+          { icon: 'σ', text: 'σ(z) = 1/(1+e⁻ᶻ) squashes any real number to (0,1). The output is a probability: P(y=1 | input).' },
+          { icon: '½', text: 'The decision boundary sits where z=0, i.e., P(y=1)=0.5. In 2D, this is the line β₀+β₁x₁+β₂x₂=0.' },
+          { icon: '∇', text: 'Fitting uses gradient descent on binary cross-entropy: L = −Σ[yᵢ log pᵢ + (1−yᵢ) log(1−pᵢ)]. Each step moves β toward lower loss.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
+          </div>
         ))}
-        <text x={HS_ML + HS_PW / 2} y={HS_VH - 1} className="hs-lbl hs-lbl-main" textAnchor="middle">{axisA}</text>
-        <text x={8} y={HS_MT + HS_PH / 2} className="hs-lbl hs-lbl-main" textAnchor="middle"
-          transform={`rotate(-90,8,${HS_MT + HS_PH / 2})`}>{axisB}</text>
-        {hasBnd && <line x1={lx1} y1={ly1} x2={lx2} y2={ly2} className="hs-bnd" />}
-        {points.map((p, idx) => {
-          const px = hsX(p.a);
-          const py = hsY(p.b);
-          const lblY = py > HS_MT + HS_PH - 26 ? py - 14 : py + 17;
-          return (
-            <g key={idx}>
-              <circle cx={px} cy={py} r={9} className={p.label ? 'hs-pt-1' : 'hs-pt-0'} />
-              <text x={px} y={py + 1} textAnchor="middle" dominantBaseline="middle" className="hs-pv">
-                {p.label}
-              </text>
-              <text x={px} y={lblY} textAnchor="middle" className="hs-pl">{p.inp}</text>
-            </g>
-          );
-        })}
-      </svg>
+      </div>
     </div>
   );
 };
 
-const WIRE_NOTES = [
-  { id: 'a', text: 'You need one detector that fires when ≥1 input is 1 (OR), and one that fires only when both are 1 (AND).' },
-  { id: 'b', text: "The output weight for your AND-detector must be negative — without it, you can't suppress the case where both inputs are 1." },
-  { id: 'c', text: 'Scale matters: weights of ±5 give soft, uncertain outputs. Weights of ±20 give sharp, confident boundaries.' },
-  { id: 'd', text: 'XOR is solvable with exactly 2 hidden neurons — the minimum. Adding more will not help.' },
+// ── PLAYGROUND ────────────────────────────────────────────────────────────────
+export const S1E2Playground: React.FC = () => {
+  const [pts, setPts] = useState<{ x: number; y: number; label: 0 | 1 }[]>([]);
+  const [mode, setMode] = useState<0 | 1>(1);
+  const svgRef = useRef<SVGSVGElement>(null!);
+
+  const w = pts.filter(p => p.label === 0).length >= 2 && pts.filter(p => p.label === 1).length >= 2
+    ? fitLR(pts) : null;
+  const acc = w ? lrAcc(pts, w) : null;
+
+  const handleClick = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const x = clamp(toDataX(e.clientX, r), -D + 0.1, D - 0.1);
+    const y = clamp(toDataY(e.clientY, r), -D + 0.1, D - 0.1);
+    const sx = (e.clientX - r.left) * (VW / r.width);
+    const sy = (e.clientY - r.top) * (VH / r.height);
+    if (sx < ML || sx > ML + PW || sy < MT || sy > MT + PH) return;
+    setPts(prev => [...prev, { x, y, label: mode }]);
+  }, [mode]);
+
+  const handleCtx = useCallback((i: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    setPts(prev => prev.filter((_, idx) => idx !== i));
+  }, []);
+
+  return (
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">Train logistic regression interactively.</h2>
+        <p className="mlv-sub">Select a class and click to add points. The decision boundary updates as you build the dataset.</p>
+      </div>
+
+      <div className="mlv-mode-row">
+        <span className="mlv-mode-label">ADD:</span>
+        <button type="button" className={`mlv-mode-btn${mode === 0 ? ' mlv-mode-0-on' : ''}`}
+          onClick={() => setMode(0)}>● CLASS 0</button>
+        <button type="button" className={`mlv-mode-btn${mode === 1 ? ' mlv-mode-1-on' : ''}`}
+          onClick={() => setMode(1)}>● CLASS 1</button>
+        <button type="button" className="mlv-ghost"
+          onClick={() => setPts([])} disabled={!pts.length}>CLEAR</button>
+      </div>
+
+      <div className="mlv-canvas">
+        <ScatterSVG pts={pts} w={w} svgRef={svgRef} onClick={handleClick} onCtx={handleCtx} />
+      </div>
+
+      {acc !== null && (
+        <div className="mlv-metrics">
+          {([
+            { n: (acc * 100).toFixed(0) + '%', l: 'accuracy' },
+            { n: String(pts.filter(p => p.label === 0).length), l: 'class 0' },
+            { n: String(pts.filter(p => p.label === 1).length), l: 'class 1' },
+            { n: String(pts.length), l: 'n total' },
+          ] as { n: string; l: string }[]).map((m, i, arr) => (
+            <React.Fragment key={i}>
+              <div className="mlv-metric">
+                <span className="mlv-metric-n">{m.n}</span>
+                <span className="mlv-metric-l">{m.l}</span>
+              </div>
+              {i < arr.length - 1 && <div className="mlv-metric-div" />}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+
+      {pts.length < 4 && (
+        <div className="mlv-insight">
+          <span className="mlv-insight-icon">↗</span>
+          <span>Add at least 2 points of each class to see the decision boundary.</span>
+        </div>
+      )}
+
+      <div className="mlv-concepts">
+        {([
+          { icon: '⊘', text: 'Right-click any point to remove it. Try placing points that are not linearly separable — the line will find the best compromise it can.' },
+          { icon: '⟂', text: 'The boundary is always a straight line in 2D. Logistic regression is a linear classifier — it cannot learn curved boundaries.' },
+          { icon: '∞', text: 'Gradient descent runs 400 steps on every click. With more data, the boundary stabilizes. With fewer points, it can wildly overfit.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ── SYNAPSE ───────────────────────────────────────────────────────────────────
+const SYN_RAW: { x: number; y: number; label: 0 | 1 }[] = [
+  ...SEED,
+  { x: -1.0, y: 1.2, label: 0 }, { x: 0.5, y: -1.5, label: 0 },
+  { x: 0.8, y: 2.4, label: 1 }, { x: -0.5, y: 0.3, label: 0 },
+  { x: 1.8, y: -1.1, label: 1 }, { x: -2.5, y: 1.8, label: 0 },
 ];
+const SYN_W = fitLR(SYN_RAW, 600);
+const SYN_PROBS = SYN_RAW.map(p => sig(SYN_W.b0 + SYN_W.b1 * p.x + SYN_W.b2 * p.y));
 
 export const S1E2Synapse: React.FC = () => {
-  const [ws, setWs] = useState<WState>(W_INIT);
-  const [tested, setTested] = useState<{ inp: [number, number]; out: number; pass: boolean }[] | null>(null);
+  const [thresh, setThresh] = useState(0.5);
 
-  const set = (updater: (s: WState) => WState) => { setWs(updater); setTested(null); };
+  const preds = SYN_PROBS.map(p => p >= thresh ? 1 : 0) as (0 | 1)[];
+  const TP = preds.filter((pred, i) => pred === 1 && SYN_RAW[i].label === 1).length;
+  const FP = preds.filter((pred, i) => pred === 1 && SYN_RAW[i].label === 0).length;
+  const TN = preds.filter((pred, i) => pred === 0 && SYN_RAW[i].label === 0).length;
+  const FN = preds.filter((pred, i) => pred === 0 && SYN_RAW[i].label === 1).length;
+  const prec = (TP + FP) > 0 ? TP / (TP + FP) : 0;
+  const rec = (TP + FN) > 0 ? TP / (TP + FN) : 0;
+  const acc = (TP + TN) / SYN_RAW.length;
 
-  const test = () => {
-    setTested(XOR_INPUTS.map((inp, i) => {
-      const res = fwd(ws.w, ws.b, ws.v, ws.c, inp[0], inp[1]);
-      return { inp, out: res.out, pass: (res.out > 0.5 ? 1 : 0) === XOR_EXP[i] };
-    }));
-  };
-
-  const reset = () => { setWs(W_INIT); setTested(null); };
-  const score = tested ? tested.filter(r => r.pass).length : null;
-  const solved = score === 4;
+  const wrongPreds = preds.map((pred, i) => pred !== SYN_RAW[i].label ? pred : -1);
 
   return (
-    <div className="ml-synapse">
-      <div className="syn-intro">
-        <div className="syn-intro-lead">Synapse</div>
-        <p className="syn-intro-body">
-          You've seen a working XOR network. Now build one yourself. Set the weights and biases —
-          the visualization updates live. When you think it's ready, hit TEST.
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">The threshold controls the precision–recall tradeoff.</h2>
+        <p className="mlv-sub">
+          The model outputs probabilities. Drag the threshold and watch the confusion matrix update.
+          Misclassified points are shown with a ring.
         </p>
       </div>
 
-      <div className="syn-layout">
-        <div className="syn-visual">
-          <WireSVG w={ws.w} v={ws.v} />
-          <div className="syn-legend">
-            <span className="syn-leg syn-leg-p">positive weight</span>
-            <span className="syn-leg syn-leg-n">negative weight</span>
-            <span className="syn-leg syn-leg-z">near zero</span>
-            <span className="syn-leg syn-leg-tk">high magnitude</span>
+      <div className="mlv-syn-layout">
+        <div className="mlv-syn-visual">
+          <ScatterSVG
+            pts={SYN_RAW}
+            w={SYN_W}
+            preds={wrongPreds.map((p, i) => p === -1 ? SYN_RAW[i].label : p)}
+          />
+          <div className="mlv-lg-z-ctrl" style={{ marginTop: '0.7rem' }}>
+            <span className="mlv-lg-z-label">threshold</span>
+            <input type="range" className="mlv-slider" min={0.05} max={0.95} step={0.01}
+              value={thresh} onChange={e => setThresh(parseFloat(e.target.value))} />
+            <span className="mlv-lg-z-val">{thresh.toFixed(2)}</span>
           </div>
         </div>
-        <div className="syn-controls">
-          <div className="wire-group">
-            <div className="wire-group-title">HIDDEN 1 (H1)</div>
-            <Slider label="x₁ → H1" sub="input connection" val={ws.w[0][0]} onChange={v => set(s => ({ ...s, w: [[v, s.w[0][1]], s.w[1]] }))} />
-            <Slider label="x₂ → H1" sub="input connection" val={ws.w[0][1]} onChange={v => set(s => ({ ...s, w: [[s.w[0][0], v], s.w[1]] }))} />
-            <Slider label="Bias H1"  sub="threshold shift"  val={ws.b[0]}    onChange={v => set(s => ({ ...s, b: [v, s.b[1]] }))} />
-          </div>
-          <div className="wire-group">
-            <div className="wire-group-title">HIDDEN 2 (H2)</div>
-            <Slider label="x₁ → H2" sub="input connection" val={ws.w[1][0]} onChange={v => set(s => ({ ...s, w: [s.w[0], [v, s.w[1][1]]] }))} />
-            <Slider label="x₂ → H2" sub="input connection" val={ws.w[1][1]} onChange={v => set(s => ({ ...s, w: [s.w[0], [s.w[1][0], v]] }))} />
-            <Slider label="Bias H2"  sub="threshold shift"  val={ws.b[1]}    onChange={v => set(s => ({ ...s, b: [s.b[0], v] }))} />
-          </div>
-          <div className="wire-group">
-            <div className="wire-group-title">OUTPUT GATE</div>
-            <Slider label="H1 → ŷ" sub="output weight" val={ws.v[0]} onChange={v => set(s => ({ ...s, v: [v, s.v[1]] }))} />
-            <Slider label="H2 → ŷ" sub="output weight" val={ws.v[1]} onChange={v => set(s => ({ ...s, v: [s.v[0], v] }))} />
-            <Slider label="Bias ŷ"  sub="output bias"   val={ws.c}    onChange={v => set(s => ({ ...s, c: v }))} />
-          </div>
-          <div className="syn-actions">
-            <button type="button" className="syn-test-btn" onClick={test}>TEST NETWORK ▶</button>
-            <button type="button" className="syn-reset-btn" onClick={reset}>RESET</button>
-          </div>
-        </div>
-      </div>
 
-      {tested && (
-        <div className={`syn-results ${solved ? 'syn-results-ok' : ''}`}>
-          <div className="syn-results-header">
-            {solved
-              ? <span className="syn-score-ok">✓ SOLVED — {score}/4 correct</span>
-              : <span className="syn-score-ng">{score}/4 correct — keep adjusting</span>
-            }
+        <div className="mlv-syn-ctrl">
+          <div className="mlv-conf-label">// CONFUSION MATRIX</div>
+          <div className="mlv-conf-grid">
+            <div />
+            <div className="mlv-conf-head">PRED 0</div>
+            <div className="mlv-conf-head">PRED 1</div>
+            <div className="mlv-conf-side">TRUE 1</div>
+            <div className="mlv-conf-cell mlv-conf-fn"><span className="mlv-conf-n">{FN}</span><span className="mlv-conf-lbl">FN</span></div>
+            <div className="mlv-conf-cell mlv-conf-tp"><span className="mlv-conf-n">{TP}</span><span className="mlv-conf-lbl">TP</span></div>
+            <div className="mlv-conf-side">TRUE 0</div>
+            <div className="mlv-conf-cell mlv-conf-tn"><span className="mlv-conf-n">{TN}</span><span className="mlv-conf-lbl">TN</span></div>
+            <div className="mlv-conf-cell mlv-conf-fp"><span className="mlv-conf-n">{FP}</span><span className="mlv-conf-lbl">FP</span></div>
           </div>
-          <div className="syn-results-row">
-            {tested.map((r, i) => (
-              <div key={i} className={`syn-rc ${r.pass ? 'syn-rc-ok' : 'syn-rc-ng'}`}>
-                <div className="syn-rc-in">[{r.inp[0]},{r.inp[1]}]</div>
-                <div className="syn-rc-out">{r.out.toFixed(3)}</div>
-                <div className="syn-rc-exp">{r.pass ? '✓' : `✗ expect ${XOR_EXP[i]}`}</div>
+
+          <div className="mlv-syn-rss" style={{ marginTop: '1rem' }}>
+            {([
+              { n: (prec * 100).toFixed(0) + '%', l: 'Precision — TP / (TP+FP)' },
+              { n: (rec * 100).toFixed(0) + '%', l: 'Recall — TP / (TP+FN)' },
+              { n: (acc * 100).toFixed(0) + '%', l: 'Accuracy' },
+            ] as { n: string; l: string }[]).map((m, i) => (
+              <div key={i} className="mlv-syn-rss-row">
+                <span>{m.l}</span><span className="mlv-syn-rss-n">{m.n}</span>
               </div>
             ))}
           </div>
-          {solved && (
-            <div className="syn-solved-note">
-              You just hand-crafted a neural network that solves XOR. Backpropagation does this
-              automatically — across millions of examples and billions of weights.
-              In Episode 3, you'll implement it yourself from the chain rule up.
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* ── Hidden Space Transformation — live, always visible ── */}
-      {(() => {
-        const origPts: HSPoint[] = XOR_INPUTS.map((inp, i) => ({
-          a: inp[0], b: inp[1], label: XOR_EXP[i], inp: `[${inp[0]},${inp[1]}]`,
-        }));
-        const hidPts: HSPoint[] = XOR_INPUTS.map((inp, i) => ({
-          a: sig(ws.w[0][0] * inp[0] + ws.w[0][1] * inp[1] + ws.b[0]),
-          b: sig(ws.w[1][0] * inp[0] + ws.w[1][1] * inp[1] + ws.b[1]),
-          label: XOR_EXP[i],
-          inp: `[${inp[0]},${inp[1]}]`,
-        }));
-        const sepOk = hidPts.every((p, i) => {
-          const s = ws.v[0] * p.a + ws.v[1] * p.b + ws.c;
-          return (s >= 0 ? 1 : 0) === XOR_EXP[i];
-        });
-        const showBnd = Math.abs(ws.v[0]) > 0.5 || Math.abs(ws.v[1]) > 0.5;
-        return (
-          <div className="hs-section">
-            <div className="hs-section-title">HIDDEN SPACE TRANSFORMATION</div>
-            <p className="hs-section-sub">
-              The hidden layer maps (x₁, x₂) into a new coordinate system (h₁, h₂).
-              XOR's four points are not linearly separable in the original space — no single
-              straight line separates 0s from 1s. With correctly tuned weights they <em>are</em>{' '}
-              separable in hidden space. The dashed line shows where the output neuron draws
-              its decision boundary in that transformed space.
-            </p>
-            <div className="hs-plots">
-              <HSPlot
-                title="ORIGINAL SPACE (x₁, x₂)"
-                points={origPts}
-                axisA="x₁" axisB="x₂"
-                showBnd={false}
-              />
-              <HSPlot
-                title="HIDDEN SPACE (h₁, h₂)"
-                points={hidPts}
-                bW1={ws.v[0]} bW2={ws.v[1]} bBias={ws.c}
-                showBnd={showBnd}
-                axisA="h₁" axisB="h₂"
-              />
-            </div>
-            <span className={`hs-status ${sepOk ? 'hs-status-ok' : 'hs-status-ng'}`}>
-              {sepOk
-                ? '✓ Linearly separable in hidden space — output neuron can solve XOR'
-                : 'Not yet separable — keep adjusting hidden weights and biases'}
+          <div className="mlv-insight" style={{ marginTop: '1rem' }}>
+            <span className="mlv-insight-icon">⇅</span>
+            <span>
+              Lower threshold → more class 1 predictions → higher recall, lower precision.<br />
+              Higher threshold → fewer class 1 predictions → higher precision, lower recall.
             </span>
           </div>
-        );
-      })()}
-
-      <AwareStrip notes={WIRE_NOTES} />
+        </div>
+      </div>
     </div>
   );
 };

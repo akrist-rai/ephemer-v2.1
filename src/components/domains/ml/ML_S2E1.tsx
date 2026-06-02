@@ -1,365 +1,191 @@
 import React, { useState } from 'react';
 import type { Arc, Episode } from '../../../types';
-import { AwareStrip } from './MLShared';
 
-// ── Pre-loaded: "The cat sat because it was tired" ─────────────────────────────
-// Designed attention weights — each row sums to 1.
-// Key pattern: "it" (row 4) has heavy attention to "cat" (col 1): pronoun resolution.
-
-const TOKENS = ['The', 'cat', 'sat', 'because', 'it', 'was', 'tired'];
-
-const ATTN: number[][] = [
-  [0.55, 0.23, 0.08, 0.04, 0.05, 0.03, 0.02], // The
-  [0.10, 0.62, 0.12, 0.04, 0.06, 0.03, 0.03], // cat
-  [0.05, 0.38, 0.38, 0.06, 0.07, 0.03, 0.03], // sat
-  [0.03, 0.09, 0.24, 0.31, 0.09, 0.08, 0.16], // because
-  [0.04, 0.55, 0.08, 0.06, 0.17, 0.05, 0.05], // it  ← pronoun resolution
-  [0.03, 0.12, 0.06, 0.05, 0.42, 0.24, 0.08], // was
-  [0.03, 0.19, 0.06, 0.08, 0.28, 0.14, 0.22], // tired
-];
-
-const ANNOTATIONS = [
-  '"The" mostly attends to itself. Determiners carry little independent meaning — there\'s not much extra context the rest of the sentence can add.',
-  '"cat" has strong self-attention (0.62). The noun establishes itself. Small secondary signals from "sat" and "it" confirm its role as the subject.',
-  '"sat" splits evenly between "cat" (0.38) and itself (0.38). Subject→verb attention: the network figured out who is sitting, purely from data.',
-  '"because" spreads across "sat" (0.24) and "tired" (0.16). As a conjunction, it bridges two clauses — it must attend to both sides of the causal link it creates.',
-  '"it" attends heavily to "cat" (0.55). This is pronoun resolution: the model determines that "it" refers to "cat", not "street" or anything else. One of attention\'s most celebrated capabilities.',
-  '"was" attends strongly to "it" (0.42). The auxiliary verb reaches back for its grammatical subject — it needs to know what entity was tired.',
-  '"tired" attends to "it" (0.28) and itself (0.22). As a predicate adjective, it traces back to the entity it describes — following the chain tired → it → cat.',
-];
-
-// ── Pre-loaded attention math (3-token toy example) ───────────────────────────
-// Tokens: ["q", "k", "v"] — meta-naming to match the Q/K/V concept being taught
-// Embeddings X (3 × 2):  q=[1,0]  k=[0,1]  v=[1,1]
-// W_Q = W_K = identity, W_V swaps dims → Q=K=X, V=[[0,1],[1,0],[1,1]]
-// Scores = Q·Kᵀ = X·Xᵀ (raw dot products)
-// Scaled  = Scores / √2
-// Softmax rows (pre-computed)
-// Output  = Softmax · V
-
-const SYN_TOKENS = ['"q"', '"k"', '"v"'];
-const SYN_DIMS2  = ['d₀', 'd₁'];
-const SYN_DIMS3  = ['"q"', '"k"', '"v"'];
-
-const MAT_X        = [[1,0],[0,1],[1,1]];
-const MAT_Q        = [[1,0],[0,1],[1,1]];
-const MAT_K        = [[1,0],[0,1],[1,1]];
-const MAT_V        = [[0,1],[1,0],[1,1]];
-const MAT_SCORES   = [[1,0,1],[0,1,1],[1,1,2]];
-const MAT_SCALED   = [[0.71,0.00,0.71],[0.00,0.71,0.71],[0.71,0.71,1.41]];
-const MAT_SOFTMAX  = [[0.40,0.20,0.40],[0.20,0.40,0.40],[0.25,0.25,0.50]];
-const MAT_OUTPUT   = [[0.60,0.80],[0.80,0.60],[0.75,0.75]];
-
-const SYN_STEPS = [
-  {
-    badge: 'STEP 1 / 6', title: 'INPUT EMBEDDINGS  X',
-    desc: 'Each token has a 2-dimensional embedding. In a real transformer d_model = 512–1024. We use 2 dimensions so the matrix arithmetic fits on screen — the math is identical.',
-    mats: [{ lbl: 'X', data: MAT_X, rows: SYN_TOKENS, cols: SYN_DIMS2 }],
-  },
-  {
-    badge: 'STEP 2 / 6', title: 'Q, K, V PROJECTIONS',
-    desc: 'Multiply X by three learned weight matrices (W_Q, W_K, W_V). Here W_Q = W_K = I (identity) and W_V swaps the two dimensions. In practice these are trained jointly with the rest of the network.',
-    mats: [
-      { lbl: 'Q = X·W_Q', data: MAT_Q, rows: SYN_TOKENS, cols: SYN_DIMS2 },
-      { lbl: 'K = X·W_K', data: MAT_K, rows: SYN_TOKENS, cols: SYN_DIMS2 },
-      { lbl: 'V = X·W_V', data: MAT_V, rows: SYN_TOKENS, cols: SYN_DIMS2 },
-    ],
-  },
-  {
-    badge: 'STEP 3 / 6', title: 'RAW SCORES  Q · Kᵀ',
-    desc: 'Each query token dot-products with every key token. A high score means "this query is compatible with what that key offers". Cell [i][j] = how much token i wants to attend to token j.',
-    mats: [{ lbl: 'Scores', data: MAT_SCORES, rows: SYN_TOKENS, cols: SYN_DIMS3 }],
-  },
-  {
-    badge: 'STEP 4 / 6', title: 'SCALE BY  1 / √d_k',
-    desc: 'Divide every score by √2 ≈ 1.41. Without this, large dot products push softmax into regions where gradients approach zero — the same vanishing gradient problem as sigmoid. Scaling keeps the distribution healthy.',
-    mats: [{ lbl: '÷ √2', data: MAT_SCALED, rows: SYN_TOKENS, cols: SYN_DIMS3 }],
-  },
-  {
-    badge: 'STEP 5 / 6', title: 'SOFTMAX → ATTENTION WEIGHTS',
-    desc: 'Apply softmax row-by-row. Each row becomes a probability distribution over all tokens — values are positive and sum to 1. High values mean "attend strongly to this token".',
-    mats: [{ lbl: 'Softmax', data: MAT_SOFTMAX, rows: SYN_TOKENS, cols: SYN_DIMS3 }],
-  },
-  {
-    badge: 'STEP 6 / 6', title: 'OUTPUT  Softmax · V',
-    desc: 'Multiply the attention weights by the Value matrix. Each output row is a weighted combination of all values — tokens that scored high contribute more. The result is a context-aware representation of each token.',
-    mats: [{ lbl: 'Output', data: MAT_OUTPUT, rows: SYN_TOKENS, cols: SYN_DIMS2 }],
-  },
-] as const;
-
-// Maps a 0–1 attention weight to one of 10 discrete band CSS classes (no inline styles)
-function attnBand(w: number): string {
-  return `attn-b${Math.min(9, Math.floor(w * 10))}`;
+// ── Polynomial regression (via gradient descent on feature vector) ────────────
+function polyPredict(coef: number[], xNorm: number) {
+  return coef.reduce((s, c, j) => s + c * Math.pow(xNorm, j), 0);
 }
 
-// ── Matrix display component ───────────────────────────────────────────────────
-const Matrix: React.FC<{
-  lbl: string;
-  data: readonly (readonly number[])[] | number[][];
-  rows: string[];
-  cols: string[];
-}> = ({ lbl, data, rows, cols }) => {
-  const gCls = `syn-mat-grid syn-mat-g${cols.length}`;
+function fitPoly(xs: number[], ys: number[], degree: number, iters = 2000, lr = 0.005): number[] {
+  const xNorm = xs.map(x => (x / 5));
+  let coef = Array(degree + 1).fill(0);
+  for (let it = 0; it < iters; it++) {
+    const dcoef = Array(degree + 1).fill(0);
+    for (let i = 0; i < xs.length; i++) {
+      const err = polyPredict(coef, xNorm[i]) - ys[i];
+      for (let j = 0; j <= degree; j++) dcoef[j] += err * Math.pow(xNorm[i], j);
+    }
+    coef = coef.map((c, j) => c - lr * dcoef[j] / xs.length);
+  }
+  return coef;
+}
+
+// ── Fixed dataset: noisy sin curve ────────────────────────────────────────────
+const N = 14;
+const SRC = Array.from({ length: N }, (_, i) => {
+  const x = -4.5 + i * (9 / (N - 1));
+  const nr = (Math.sin(i * 1337 + 7) * 0.5) - 0.25;
+  return { x, y: Math.sin(x * 0.85) * 2.5 + nr };
+});
+const XS = SRC.map(p => p.x);
+const YS = SRC.map(p => p.y);
+
+// ── SVG layout ─────────────────────────────────────────────────────────────────
+const VW = 560, VH = 300, ML = 46, MR = 20, MT = 20, MB = 36;
+const PW = VW - ML - MR, PH = VH - MT - MB;
+const XLO = -5.5, XHI = 5.5, YLO = -4, YHI = 4;
+
+const px = (x: number) => ML + ((x - XLO) / (XHI - XLO)) * PW;
+const py = (y: number) => MT + PH - ((y - YLO) / (YHI - YLO)) * PH;
+
+const DEGREES = [1, 2, 3, 4, 5, 7, 9, 12];
+
+const CURVE_RESOLUTION = 120;
+function makeCurve(coef: number[]): string {
+  return Array.from({ length: CURVE_RESOLUTION + 1 }, (_, i) => {
+    const x = XLO + (i / CURVE_RESOLUTION) * (XHI - XLO);
+    const y = polyPredict(coef, x / 5);
+    return `${i === 0 ? 'M' : 'L'}${px(x).toFixed(1)},${py(y).toFixed(1)}`;
+  }).join(' ');
+}
+
+function mse(coef: number[], xs: number[], ys: number[]) {
+  return xs.reduce((s, x, i) => s + (polyPredict(coef, x / 5) - ys[i]) ** 2, 0) / xs.length;
+}
+
+const COEF_CACHE: Record<number, number[]> = {};
+function getCoef(degree: number) {
+  if (!COEF_CACHE[degree]) COEF_CACHE[degree] = fitPoly(XS, YS, degree);
+  return COEF_CACHE[degree];
+}
+
+// ── SIGNAL ────────────────────────────────────────────────────────────────────
+export const S2E1Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = () => {
+  const [degree, setDegree] = useState(1);
+  const coef = getCoef(degree);
+  const trainMSE = mse(coef, XS, YS);
+  const curvePath = makeCurve(coef);
+  const idealCurvePath = makeCurve(getCoef(3));
+
+  const label = degree <= 1 ? 'UNDERFITTING' : degree <= 4 ? 'GOOD FIT' : 'OVERFITTING';
+  const labelCls = degree <= 1 ? 'mlv-bv-under' : degree <= 4 ? 'mlv-bv-good' : 'mlv-bv-over';
+
   return (
-    <div className="syn-mat">
-      <div className="syn-mat-lbl">{lbl}</div>
-      <div className={gCls}>
-        <div className="syn-mat-corner" />
-        {cols.map(c => <div key={c} className="syn-mat-chdr">{c}</div>)}
-        {(data as number[][]).map((row, ri) => (
-          <React.Fragment key={ri}>
-            <div className="syn-mat-rhdr">{rows[ri]}</div>
-            {row.map((v, ci) => {
-              const cls = v >= 0.4 ? 'syn-mat-hi' : v >= 0.1 ? 'syn-mat-mid' : 'syn-mat-lo';
-              return <div key={ci} className={`syn-mat-cell ${cls}`}>{v.toFixed(2)}</div>;
-            })}
-          </React.Fragment>
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">
+          Model complexity determines the <em className="mlv-em">bias–variance tradeoff</em>.
+        </h2>
+        <p className="mlv-sub">
+          Drag the degree slider. A degree-1 line underits; a degree-12 polynomial memorizes noise.
+        </p>
+      </div>
+
+      <div className="mlv-bv-layout">
+        <div className="mlv-canvas">
+          <svg viewBox={`0 0 ${VW} ${VH}`} className="mlv-svg">
+            <defs><clipPath id="bv-clip"><rect x={ML} y={MT} width={PW} height={PH} /></clipPath></defs>
+
+            {[-4, -2, 0, 2, 4].map(v => (
+              <g key={v}>
+                <line x1={px(v)} y1={MT} x2={px(v)} y2={MT + PH} className="mlv-grid" />
+                <line x1={ML} y1={py(v)} x2={ML + PW} y2={py(v)} className="mlv-grid" />
+                <text x={px(v)} y={MT + PH + 15} className="mlv-tick" textAnchor="middle">{v}</text>
+                <text x={ML - 6} y={py(v) + 4} className="mlv-tick" textAnchor="end">{v}</text>
+              </g>
+            ))}
+            <line x1={ML} y1={MT} x2={ML} y2={MT + PH} className="mlv-axis" />
+            <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} className="mlv-axis" />
+
+            {degree > 4 && (
+              <path d={idealCurvePath} clipPath="url(#bv-clip)"
+                className="mlv-regline-opt" strokeDasharray="5 3" />
+            )}
+            <path d={curvePath} clipPath="url(#bv-clip)" className="mlv-regline" fill="none" />
+
+            {SRC.map((p, i) => (
+              <circle key={i} cx={px(p.x)} cy={py(p.y)} r={5.5} className="mlv-pt" />
+            ))}
+          </svg>
+        </div>
+
+        <div className="mlv-bv-side">
+          <div className="mlv-bv-degree-ctrl">
+            <div className="mlv-syn-group-label">
+              <span>POLYNOMIAL DEGREE</span>
+              <span className="mlv-syn-val">{degree}</span>
+            </div>
+            <input type="range" className="mlv-slider" min={1} max={12} step={1}
+              value={degree} onChange={e => setDegree(parseInt(e.target.value))} />
+            <div className="mlv-syn-sz-btns">
+              {DEGREES.map(d => (
+                <button key={d} type="button" className="mlv-ghost mlv-ghost-xs"
+                  onClick={() => setDegree(d)}>{d}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className={`mlv-bv-label ${labelCls}`}>{label}</div>
+
+          <div className="mlv-syn-rss" style={{ marginTop: '0.8rem' }}>
+            <div className="mlv-syn-rss-row">
+              <span>TRAIN MSE</span>
+              <span className="mlv-syn-rss-n">{trainMSE.toFixed(4)}</span>
+            </div>
+            <div className="mlv-syn-rss-row">
+              <span>PARAMETERS</span>
+              <span className="mlv-syn-rss-n">{degree + 1}</span>
+            </div>
+          </div>
+
+          <div className="mlv-insight" style={{ marginTop: '0.8rem' }}>
+            <span className="mlv-insight-icon">◎</span>
+            <span>
+              {degree <= 1
+                ? 'Degree 1: a straight line cannot capture the curvature of the data. High bias.'
+                : degree <= 4
+                  ? 'Degree 3–4: the curve follows the underlying pattern without chasing noise. Good generalization.'
+                  : 'Degree 9+: the curve passes through every training point but will perform poorly on new data. High variance.'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mlv-concepts">
+        {([
+          { icon: 'B', text: 'Bias: error from wrong assumptions. A too-simple model (underfitting) has high bias — it misses the true pattern regardless of how much data you give it.' },
+          { icon: 'V', text: 'Variance: sensitivity to fluctuations in training data. A too-complex model (overfitting) has high variance — it memorizes noise and fails on new examples.' },
+          { icon: '≈', text: 'The sweet spot has low bias AND low variance. For this data, degree 3–4 captures the pattern without chasing individual noisy points.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
+          </div>
         ))}
       </div>
     </div>
   );
 };
 
-// ── SIGNAL ─────────────────────────────────────────────────────────────────────
-export const S2E1Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> = ({ episode }) => (
-  <div className="ml-signal">
-    <div className="ml-manifesto">
-      <div className="ml-mani-eyebrow">// REVOLUTION · S2E1 · {episode?.title ?? 'ATTENTION'}</div>
-      <h2 className="ml-mani-h">
-        Not every word in a sentence matters equally.
-        <br />
-        <em className="ml-mani-em">Attention decides which ones do.</em>
-      </h2>
-      <p className="ml-mani-p">
-        Inspector Lunge mentally filed every piece of evidence, attending to specific details
-        while discarding noise. When Tenma spoke, Lunge didn't process each word with equal weight —
-        "killed" and "Ruhenheim" lit up his internal map. The attention mechanism formalizes exactly
-        this: every token asks every other token, "how relevant are you to understanding me?"
-      </p>
-    </div>
-
-    <div className="ml-sec-hdr">
-      <span className="ml-sec-id">01</span>
-      <span className="ml-sec-ttl">SCALED DOT-PRODUCT ATTENTION</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-steps">
-      {[
-        {
-          n: '01', title: 'THREE PROJECTIONS: Q, K, V',
-          body: 'Every token is projected into three vectors via learned weight matrices. Q (Query) = "what am I looking for?", K (Key) = "what do I offer?", V (Value) = "what information do I carry?" These are separate projections — the model decides what each role means.',
-        },
-        {
-          n: '02', title: 'DOT PRODUCT SCORES',
-          body: 'Compute Q·Kᵀ — every query dot-products with every key. A high dot product means the query and key are geometrically aligned: "this is exactly what I was looking for." The result is an n×n matrix of raw attention scores.',
-        },
-        {
-          n: '03', title: 'SCALING BY √d_k',
-          body: 'Divide all scores by √d_k (the key dimension). In high-dimensional space, dot products grow large by chance, pushing softmax into near-zero gradient regions. Scaling keeps the distribution spread out and learning stable.',
-        },
-        {
-          n: '04', title: 'SOFTMAX → WEIGHTED SUM',
-          body: 'Apply softmax row-by-row: scores become probabilities. Each row sums to 1. Multiply by V: the output for each token is a weighted combination of all values, filtered by how much attention each key earned.',
-        },
-      ].map(s => (
-        <div key={s.n} className="s1e1-step">
-          <div className="s1e1-step-num">{s.n}</div>
-          <div className="s1e1-step-content">
-            <div className="s1e1-step-title">{s.title}</div>
-            <p className="s1e1-step-body">{s.body}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-
-    <div className="ml-sec-hdr ml-sec-hdr-spaced">
-      <span className="ml-sec-id">02</span>
-      <span className="ml-sec-ttl">THE FORMULA</span>
-      <div className="ml-sec-line" />
-    </div>
-    <div className="s1e1-formula-block">
-      <div className="s1e1-formula-line">
-        <span className="s1e1-fv">Attention(Q, K, V)</span>
-        <span className="s1e1-fo">&nbsp;=&nbsp;</span>
-        <span className="s1e1-fv">softmax</span>
-        <span className="s1e1-fo">( </span>
-        <span className="s1e1-fv">Q · Kᵀ</span>
-        <span className="s1e1-fo">&nbsp;/&nbsp;</span>
-        <span className="s1e1-fv">√d_k</span>
-        <span className="s1e1-fo"> ) · </span>
-        <span className="s1e1-fv">V</span>
-      </div>
-      <div className="s1e1-worked">
-        <div className="s1e1-worked-title">WHY SELF-ATTENTION (Q=K=V from the same sequence)?</div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">In self-attention, Q, K, V all come from the same input sequence.</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">Each token decides how much to "pay attention" to every other token in the same sequence.</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">This lets "it" resolve to "cat" — without any explicit grammar rules.</span>
-        </div>
-        <div className="s1e1-worked-row">
-          <span className="s1e1-wr-calc">Cross-attention (Q from one sequence, K/V from another) powers encoder–decoder models.</span>
-        </div>
-      </div>
-    </div>
-
-    <div className="ml-callout">
-      <div className="ml-callout-label">YOUR MISSION THIS EPISODE:</div>
-      <div className="ml-callout-items">
-        <span>Click "it" in Playground — see it attend to "cat" with weight 0.55</span>
-        <span>Click "sat" — watch it split between "cat" and itself</span>
-        <span>Step through the math in Synapse — Q·Kᵀ → scale → softmax → output</span>
-        <span>Understand why √d_k scaling prevents gradient saturation</span>
-      </div>
-    </div>
+// ── PLAYGROUND / SYNAPSE: stubs ────────────────────────────────────────────────
+const ComingSoon: React.FC<{ title: string; hint: string }> = ({ title, hint }) => (
+  <div className="mlv-stub">
+    <div className="mlv-stub-icon">◉</div>
+    <div className="mlv-stub-title">{title}</div>
+    <p className="mlv-stub-sub">{hint}</p>
   </div>
 );
 
-// ── PLAYGROUND — Attention Heatmap ─────────────────────────────────────────────
-const PG_NOTES = [
-  { id: 'a', text: '"it" → "cat" (0.55): the model resolved the pronoun without being told any grammar rules. It learned this relationship purely from statistical patterns in training data.' },
-  { id: 'b', text: '"sat" → "cat" (0.38): subject-verb attention. The verb reaches back to find its subject. This is syntactic structure, learned implicitly from text.' },
-  { id: 'c', text: 'Every row sums to exactly 1.00 — that\'s what softmax does. Attention is always a probability distribution over all tokens in the sequence.' },
-  { id: 'd', text: 'These weights come from ONE attention head. Real transformers use 8–16 heads in parallel, each learning different relationship types simultaneously.' },
-];
+export const S2E1Playground: React.FC = () => (
+  <ComingSoon
+    title="Bias-Variance Playground"
+    hint="Coming in the next batch — add your own noisy data and fit polynomial models of different degrees."
+  />
+);
 
-export const S2E1Playground: React.FC = () => {
-  const [selected, setSelected] = useState<number | null>(null);
-
-  return (
-    <div className="ml-playground">
-      <div className="pg-intro">
-        <div className="pg-intro-lead">Attention Heatmap</div>
-        <p className="pg-intro-body">
-          Pre-loaded: <strong>"The cat sat because it was tired."</strong>
-          &nbsp;Each cell shows how much the row token (query) attends to the column token (key).
-          Darker green = more attention. Click any token label on the left to focus its row.
-        </p>
-      </div>
-
-      {/* Heatmap */}
-      <div className="attn-hm">
-        <div className="attn-hm-title">ATTENTION WEIGHTS — ONE HEAD, LAYER 1</div>
-        <div className="attn-grid">
-          {/* Header row */}
-          <div className="attn-corner" />
-          {TOKENS.map(t => <div key={t} className="attn-col-lbl">{t}</div>)}
-
-          {/* Data rows */}
-          {TOKENS.map((queryTok, ri) => (
-            <React.Fragment key={ri}>
-              <button
-                type="button"
-                className={`attn-row-lbl ${selected === ri ? 'attn-row-lbl-active' : ''}`}
-                onClick={() => setSelected(selected === ri ? null : ri)}
-              >
-                {queryTok}
-              </button>
-              {ATTN[ri].map((w, ci) => (
-                <div
-                  key={ci}
-                  className={`attn-cell ${attnBand(w)} ${selected === ri ? 'attn-active-row' : ''}`}
-                >
-                  <span className="attn-cell-val">{w.toFixed(2)}</span>
-                </div>
-              ))}
-            </React.Fragment>
-          ))}
-        </div>
-      </div>
-
-      {/* Annotation */}
-      <div className="attn-ann">
-        {selected === null ? (
-          <span className="attn-ann-hint">← Click any token name to see its attention pattern explained</span>
-        ) : (
-          <>
-            <div className="attn-ann-token">
-              "{TOKENS[selected]}" attends to: {
-                [...ATTN[selected].map((w, i) => ({ w, i }))].sort((a, b) => b.w - a.w)
-                  .slice(0, 3).map(({ w, i }) => `"${TOKENS[i]}" (${w.toFixed(2)})`).join(', ')
-              }
-            </div>
-            <p className="attn-ann-text">{ANNOTATIONS[selected]}</p>
-          </>
-        )}
-      </div>
-
-      <AwareStrip notes={PG_NOTES} />
-    </div>
-  );
-};
-
-// ── SYNAPSE — Attention Math Stepper ──────────────────────────────────────────
-const SYN_NOTES = [
-  { id: 'a', text: 'Q=K=X here (identity projections) — so scores = X·Xᵀ, pure dot products between token embeddings. Real networks learn W_Q and W_K to extract specific relationship types.' },
-  { id: 'b', text: 'After softmax, "v" has weight 0.50 in row 2 — the ["v","v"] token attends most to itself. This makes sense: [1,1] · [1,1] = 2, the highest raw score in that row.' },
-  { id: 'c', text: 'The output rows are no longer the original embeddings — each token\'s representation has been enriched by weighted contributions from all other tokens.' },
-  { id: 'd', text: 'This is ONE layer of ONE head. Real transformers stack 12–96 encoder layers, each refining the representations further.' },
-];
-
-export const S2E1Synapse: React.FC = () => {
-  const [step, setStep] = useState(0);
-  const s = SYN_STEPS[step];
-
-  return (
-    <div className="ml-synapse syn-mat-stepper">
-      <div className="syn-intro">
-        <div className="syn-intro-lead">Synapse · Attention Math</div>
-        <p className="syn-intro-body">
-          Pre-loaded: 3 tokens ["q", "k", "v"] with 2-dimensional embeddings.
-          Step through all 6 phases of scaled dot-product attention — every matrix pre-computed,
-          every transformation shown. This is the exact computation inside every transformer.
-        </p>
-      </div>
-
-      {/* Progress dots */}
-      <div className="bp-step-nav">
-        {SYN_STEPS.map((st, i) => (
-          <div key={st.badge} className="bp-step-pip">
-            <div
-              className={`bp-pip-dot ${i < step ? 'bp-pip-done' : i === step ? 'bp-pip-active' : ''}`}
-              onClick={() => setStep(i)}
-            />
-            {i < SYN_STEPS.length - 1 && (
-              <div className={`bp-pip-connector ${i < step ? 'bp-pip-connector-done' : ''}`} />
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Step content */}
-      <div className="bp-step-card">
-        <div className="bp-step-header">
-          <span className="bp-step-badge">{s.badge}</span>
-          <span className="bp-step-title">{s.title}</span>
-        </div>
-        <p className="bp-step-desc">{s.desc}</p>
-        <div className="syn-mat-mats">
-          {s.mats.map(m => (
-            <Matrix key={m.lbl} lbl={m.lbl} data={m.data as number[][]} rows={[...m.rows]} cols={[...m.cols]} />
-          ))}
-        </div>
-      </div>
-
-      {/* Nav */}
-      <div className="bp-nav-row">
-        <button type="button" className="bp-nav-btn" onClick={() => setStep(i => i - 1)} disabled={step === 0}>← PREV</button>
-        <span className="bp-step-counter">{step + 1} / {SYN_STEPS.length}</span>
-        <button
-          type="button"
-          className={`bp-nav-btn ${step < SYN_STEPS.length - 1 ? 'bp-nav-next' : ''}`}
-          onClick={() => setStep(i => Math.min(i + 1, SYN_STEPS.length - 1))}
-          disabled={step === SYN_STEPS.length - 1}
-        >
-          NEXT →
-        </button>
-      </div>
-
-      <AwareStrip notes={SYN_NOTES} />
-    </div>
-  );
-};
+export const S2E1Synapse: React.FC = () => (
+  <ComingSoon
+    title="Train / Test Split Challenge"
+    hint="Coming in the next batch — identify whether a given train/test error pair indicates underfitting, good fit, or overfitting."
+  />
+);
