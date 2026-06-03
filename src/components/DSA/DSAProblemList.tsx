@@ -273,7 +273,7 @@ export const DSAProblemList: React.FC<DSAProblemListProps> = ({
                   </div>
                 </div>
 
-                <div className="dsa-grid">
+                <div className="ctf-grid">
                   {topicProbs.map(prob => {
                     const ch = challenges.find(c => c.id === prob.id);
                     const title = getTitle(prob);
@@ -286,44 +286,45 @@ export const DSAProblemList: React.FC<DSAProblemListProps> = ({
                       <button
                         type="button"
                         key={prob.id}
-                        className={`dsa-card dsa-card--${diffKey}${isSolved ? ' dsa-card--solved' : ''}`}
+                        className={`ctf-card ${isSolved ? 'ctf-card--ok' : ''}`}
                         onClick={() => { onSelect(prob.id); playSound.click(); }}
                         aria-label={`Open ${title}`}
+                        style={{ borderColor: isSolved ? 'var(--crt)' : 'rgba(255,255,255,.06)', '--ch-col': meta.color } as React.CSSProperties}
                       >
-                        <div className="dsa-card-accent" />
-                        <div className="dsa-card-scan" />
+                        <div className="ctf-card-accent" style={{ background: meta.color }} />
 
-                        <div className="dsa-card-top">
-                          <span className="dsa-card-diff">
+                        <div className="ctf-card-top">
+                          <span className="ctf-card-cat" style={{ color: meta.color }}>
                             {meta.icon} {meta.label}
                           </span>
-                          <span className={`dsa-card-pts${isSolved ? ' dsa-card-pts--solved' : ''}`}>
+                          <span className="ctf-card-pts" style={{ color: isSolved ? 'var(--crt)' : meta.color }}>
                             {isSolved
                               ? `+${gctf.solved[prob.id]?.pts_earned ?? ch?.points ?? 100} ✓`
                               : `${ch?.points ?? 100} XP`}
                           </span>
                         </div>
 
-                        <div className="dsa-card-title">
+                        <div className="ctf-card-title">
                           <GlitchText text={title} triggerOnHover color={meta.color} />
                         </div>
-                        <div className="dsa-card-num">#{prob.leetcodeNum}</div>
+                        <div className="ctf-card-id">#{prob.leetcodeNum}</div>
 
-                        <div className="dsa-card-foot">
-                          <div className="dsa-diff-pips">
+                        <div className="ctf-card-foot">
+                          <div className="ctf-diff-pips">
                             {[1, 2, 3].map(i => (
                               <div
                                 key={i}
-                                className={`dsa-diff-pip${i <= threshold ? ' dsa-diff-pip--active' : ' dsa-diff-pip--inactive'}`}
+                                className="ctf-diff-pip"
+                                style={{ background: i <= threshold ? meta.color : 'rgba(255,255,255,.08)' }}
                               />
                             ))}
-                            <span className="dsa-diff-lbl">{meta.label}</span>
+                            <span className="ctf-diff-lbl" style={{ color: meta.color }}>{meta.label}</span>
                           </div>
-                          <div className="dsa-card-badges">
+                          <div className="ctf-card-badges">
                             {prob.tags.slice(0, 1).map(t => (
-                              <span key={t} className="dsa-card-tag">{t}</span>
+                              <span key={t} className="ctf-owned">{t.toUpperCase()}</span>
                             ))}
-                            {isSolved && <span className="dsa-card-solved-badge">SOLVED</span>}
+                            {isSolved && <span className="ctf-owned">SOLVED</span>}
                           </div>
                         </div>
                       </button>

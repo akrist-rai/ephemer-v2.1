@@ -316,10 +316,10 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
 
           {/* PROBLEM TAB — problem desc (left) + code editor (right) */}
           {activeTab === 'problem' && (
-            <div className="dsa-detail-problem-pane">
+            <div className="cw2-body">
 
               {/* Left: description */}
-              <div className="dsa-detail-prob-left">
+              <div className="cw2-left">
                 {/* Compact meta bar */}
                 <div className="dsa-prob-meta-bar">
                   <span className="dsa-class-icon">{diffIcon}</span>
@@ -352,12 +352,12 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
 
                 {/* Problem content */}
                 <div className="dsa-tab-panel">
-                  <div className="dsa-content-section">
-                    <div className="dsa-content-section-label">DESCRIPTION</div>
+                  <div className="cw2-section">
+                    <div className="cw2-section-label">DESCRIPTION</div>
                     <p className="dsa-problem-statement">{problem.statement}</p>
                   </div>
-                  <div className="dsa-content-section">
-                    <div className="dsa-content-section-label">EXAMPLES</div>
+                  <div className="cw2-section">
+                    <div className="cw2-section-label">EXAMPLES</div>
                     {problem.examples.map((ex, i) => (
                       <div key={i} className="dsa-example">
                         <div className="dsa-example-num">Example {i + 1}</div>
@@ -373,8 +373,8 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
                       </div>
                     ))}
                   </div>
-                  <div className="dsa-content-section">
-                    <div className="dsa-content-section-label">CONSTRAINTS</div>
+                  <div className="cw2-section">
+                    <div className="cw2-section-label">CONSTRAINTS</div>
                     <div className="dsa-constraints">
                       {problem.constraints.map((c, i) => (
                         <span key={i} className="dsa-constraint">{c}</span>
@@ -385,7 +385,7 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
               </div>
 
               {/* Right: code workspace */}
-              <div className="dsa-detail-prob-right">
+              <div className="cw2-right">
                 <div className="dsa-workspace">
 
                   {/* macOS terminal chrome */}
@@ -545,13 +545,13 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
           {activeTab === 'study' && (
             <div className="dsa-detail-tab-full">
               <div className="dsa-tab-panel">
-                <div className="dsa-content-section">
-                  <div className="dsa-content-section-label">CONCEPT</div>
+                <div className="cw2-section">
+                  <div className="cw2-section-label">CONCEPT</div>
                   <div className="dsa-sg-concept">{problem.studyGuide.concept}</div>
                   <div className="dsa-sg-tldr">{problem.studyGuide.tldr}</div>
                 </div>
-                <div className="dsa-content-section">
-                  <div className="dsa-content-section-label">APPROACHES</div>
+                <div className="cw2-section">
+                  <div className="cw2-section-label">APPROACHES</div>
                   {problem.studyGuide.approaches.map((ap, i) => (
                     <div key={i} className={`dsa-approach${ap.works ? ' dsa-approach--optimal' : ''}`}>
                       <div className="dsa-approach-head">
@@ -573,8 +573,8 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
                   <p className="dsa-insight-text">{problem.studyGuide.keyInsight}</p>
                 </div>
                 {problem.studyGuide.pitfalls.length > 0 && (
-                  <div className="dsa-content-section">
-                    <div className="dsa-content-section-label">PITFALLS</div>
+                  <div className="cw2-section">
+                    <div className="cw2-section-label">PITFALLS</div>
                     {problem.studyGuide.pitfalls.map((p, i) => (
                       <div key={i} className="dsa-pitfall">
                         <span className="dsa-pitfall-icon">!</span>
@@ -583,8 +583,8 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
                     ))}
                   </div>
                 )}
-                <div className="dsa-content-section">
-                  <div className="dsa-content-section-label">PATTERN HINT</div>
+                <div className="cw2-section">
+                  <div className="cw2-section-label">PATTERN HINT</div>
                   <div className="dsa-pattern-hint">{problem.studyGuide.patternHint}</div>
                 </div>
               </div>
