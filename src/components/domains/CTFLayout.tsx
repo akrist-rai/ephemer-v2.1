@@ -5,7 +5,13 @@ import { Resources } from '../Challenge/Resources';
 import { CTFComponent } from '../Challenge/CTFComponent';
 import type { DomainPageProps } from './types';
 
-export const CybersecurityPage: React.FC<DomainPageProps> = ({
+/**
+ * Generic layout for all CTF-style domains (Cybersecurity, Networks,
+ * Mathematics, Probability). Tabs: Brief → Resources → CTF Arena.
+ * To add a new CTF domain: add the arc to content.ts and map it to 'ctf'
+ * in src/data/domains.ts — no new component needed.
+ */
+export const CTFLayout: React.FC<DomainPageProps> = ({
   arc, episode, challenges, tab, episodeBasePath, navigate,
   gctf, setUserXp, showToast, dataStatus, apiError,
   submitFlag, toggleCTFHint, shake, flagInputRef, chalStats, currentUserId,

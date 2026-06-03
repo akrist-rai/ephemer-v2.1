@@ -102,3 +102,6 @@ export const SortArray: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_912_SORT_ARRAY';
+export default SortArray;

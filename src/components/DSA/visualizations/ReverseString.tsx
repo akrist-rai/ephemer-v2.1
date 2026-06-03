@@ -75,3 +75,6 @@ export const ReverseString: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_344_REVERSE_STRING';
+export default ReverseString;

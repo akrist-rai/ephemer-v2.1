@@ -82,3 +82,6 @@ export const ProductExceptSelf: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_238_PRODUCT_EXCEPT';
+export default ProductExceptSelf;

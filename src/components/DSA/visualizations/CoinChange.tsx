@@ -152,3 +152,6 @@ export const CoinChange: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_322_COIN_CHANGE';
+export default CoinChange;

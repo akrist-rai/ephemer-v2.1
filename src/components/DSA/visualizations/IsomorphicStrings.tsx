@@ -74,3 +74,6 @@ export const IsomorphicStrings: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_205_ISOMORPHIC';
+export default IsomorphicStrings;

@@ -75,3 +75,6 @@ export const NetworkDelay: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_743_NETWORK_DELAY';
+export default NetworkDelay;

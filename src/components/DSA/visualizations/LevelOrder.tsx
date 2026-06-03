@@ -94,3 +94,6 @@ export const LevelOrder: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_102_LEVEL_ORDER';
+export default LevelOrder;

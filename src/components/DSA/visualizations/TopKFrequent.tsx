@@ -98,3 +98,6 @@ export const TopKFrequent: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_347_TOP_K_FREQUENT';
+export default TopKFrequent;

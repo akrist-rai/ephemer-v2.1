@@ -1732,57 +1732,34 @@ const RANGE_SUM_QUERY = mkDSA({ id:'DSA_303_RANGE_SUM', leetcodeNum:303, leetcod
 
 const PIVOT_INDEX = mkDSA({ id:'DSA_724_PIVOT_INDEX', leetcodeNum:724, leetcodeSlug:'find-pivot-index', leetcodeUrl:'https://leetcode.com/problems/find-pivot-index/', difficulty:'Easy', tags:['Array','Prefix Sum'], statement:'The pivot index is where the sum of all numbers strictly to the left equals the sum strictly to the right. Return the leftmost pivot index, or -1 if none.', examples:[{input:'nums=[1,7,3,6,5,6]',output:'3',explanation:'Left of index 3: 1+7+3=11. Right: 5+6=11.'},{input:'nums=[1,2,3]',output:'-1'},{input:'nums=[2,1,-1]',output:'0'}], constraints:['1 <= nums.length <= 10⁴'], starterCode:{python:`from typing import List\nclass Solution:\n    def pivotIndex(self, nums: List[int]) -> int:\n        total = sum(nums)\n        left_sum = 0\n        for i, num in enumerate(nums):\n            if left_sum == total - left_sum - num:\n                return i\n            left_sum += num\n        return -1\n`,javascript:`var pivotIndex=function(nums){const total=nums.reduce((a,b)=>a+b,0);let left=0;for(let i=0;i<nums.length;i++){if(left===total-left-nums[i])return i;left+=nums[i];}return -1;};`}, testCases:[{label:'[1,7,3,6,5,6]',args:[[1,7,3,6,5,6]],expected:3},{label:'[1,2,3]',args:[[1,2,3]],expected:-1},{label:'[2,1,-1]',args:[[2,1,-1]],expected:0}], runnerPy:`sol=Solution()\nresults=[sol.pivotIndex([1,7,3,6,5,6])==3,sol.pivotIndex([1,2,3])==-1,sol.pivotIndex([2,1,-1])==0]\nprint(results)\n`, runnerJs:`const sol=pivotIndex;return[sol([1,7,3,6,5,6])===3,sol([1,2,3])===-1,sol([2,1,-1])===0];`, hint:'right_sum = total - left_sum - nums[i]. Check if left_sum == right_sum.', studyGuide:{concept:'Prefix Sum — Balance Point',tldr:'At each index i: right_sum = total - left_sum - nums[i]. Pivot when left_sum == right_sum.',explanation:'Precompute total. Walk left-to-right tracking left_sum. At i: right_sum = total - left_sum - nums[i]. Return i if equal.',approaches:[{name:'Total sum + running left',time:'O(n)',space:'O(1)',description:'Two passes (one for total, one for scan).',works:true}],visualExample:'[1,7,3,6,5,6] total=28. i=0: left=0,right=27≠0. i=1: left=1,right=20≠1. i=2: left=8,right=17≠8. i=3: left=11,right=11=11 → return 3.',keyInsight:'right_sum = total - left_sum - nums[i]. No need to compute right sum separately.',patternHint:'Any "balance point" or "partition equal sum" problem → track left sum, derive right from total.',pitfalls:['Including nums[i] in left_sum before checking — subtract nums[i] from total-left_sum.','Updating left_sum AFTER the check.']}});
 
-export const DSA_PROBLEMS: Record<string, DSAProblem> = {
-  [JUMP_GAME.id]:             JUMP_GAME,
-  [COIN_CHANGE.id]:           COIN_CHANGE,
-  [MIN_COST_STAIRS.id]:       MIN_COST_STAIRS,
-  // Arc 9 — Basic Programming
-  [FIZZBUZZ.id]:              FIZZBUZZ,
-  [RUNNING_SUM.id]:           RUNNING_SUM,
-  [CONCAT_ARRAY.id]:          CONCAT_ARRAY,
-  [REVERSE_STRING.id]:        REVERSE_STRING,
-  [VALID_ANAGRAM.id]:         VALID_ANAGRAM,
-  [JEWELS_STONES.id]:         JEWELS_STONES,
-  [PALINDROME_NUMBER.id]:     PALINDROME_NUMBER,
-  [LENGTH_LAST_WORD.id]:      LENGTH_LAST_WORD,
-  [FIBONACCI.id]:             FIBONACCI,
-  [CONTAINS_DUPLICATE.id]:    CONTAINS_DUPLICATE,
-  [TWO_SUM.id]:               TWO_SUM,
-  [BEST_TIME_STOCK.id]:       BEST_TIME_STOCK,
-  // Arc 1 remaining
-  [FIND_PATH.id]:             FIND_PATH,
-  [COURSE_SCHEDULE.id]:       COURSE_SCHEDULE,
-  [REDUNDANT_CONN.id]:        REDUNDANT_CONN,
-  [SUBSETS.id]:               SUBSETS,
-  [PERMUTATIONS.id]:          PERMUTATIONS,
-  [COMBINATION_SUM.id]:       COMBINATION_SUM,
-  [NETWORK_DELAY.id]:         NETWORK_DELAY,
-  [MIN_EFFORT.id]:            MIN_EFFORT,
-  [CHEAPEST_FLIGHTS.id]:      CHEAPEST_FLIGHTS,
-  [NUM_ISLANDS.id]:           NUM_ISLANDS,
-  [ROTTING_ORANGES.id]:       ROTTING_ORANGES,
-  [LEVEL_ORDER.id]:           LEVEL_ORDER,
-  [MAJORITY.id]:              MAJORITY,
-  [MAX_SUBARRAY.id]:          MAX_SUBARRAY,
-  [SORT_ARRAY.id]:            SORT_ARRAY,
+// ── Problem registry ──────────────────────────────────────────────────────────
+// To add a new problem: define the const above, then append it to this array.
+// The id-keyed record is derived automatically — no manual key entry needed.
+const ALL_PROBLEMS: DSAProblem[] = [
+  // Arc 1 — Algorithms
+  JUMP_GAME, COIN_CHANGE, MIN_COST_STAIRS,
+  FIND_PATH, COURSE_SCHEDULE, REDUNDANT_CONN,
+  SUBSETS, PERMUTATIONS, COMBINATION_SUM,
+  NETWORK_DELAY, MIN_EFFORT, CHEAPEST_FLIGHTS,
+  NUM_ISLANDS, ROTTING_ORANGES, LEVEL_ORDER,
+  MAJORITY, MAX_SUBARRAY, SORT_ARRAY,
   // Arc 1 S2E2 — 2D Dynamic Programming
-  [LCS.id]:                   LCS,
-  [LIS.id]:                   LIS,
-  [UNIQUE_PATHS.id]:          UNIQUE_PATHS,
+  LCS, LIS, UNIQUE_PATHS,
   // Arc 5 — Data Structures
-  [GROUP_ANAGRAMS.id]:        GROUP_ANAGRAMS,
-  [RANSOM_NOTE.id]:           RANSOM_NOTE,
-  [ISOMORPHIC.id]:            ISOMORPHIC,
-  [KTH_LARGEST_STREAM.id]:    KTH_LARGEST_STREAM,
-  [TOP_K_FREQUENT.id]:        TOP_K_FREQUENT,
-  [KTH_LARGEST.id]:           KTH_LARGEST,
-  [SEARCH_BST.id]:            SEARCH_BST,
-  [VALIDATE_BST.id]:          VALIDATE_BST,
-  [KTH_SMALLEST_BST.id]:      KTH_SMALLEST_BST,
-  [PRODUCT_EXCEPT_SELF.id]:   PRODUCT_EXCEPT_SELF,
-  [RANGE_SUM_QUERY.id]:       RANGE_SUM_QUERY,
-  [PIVOT_INDEX.id]:           PIVOT_INDEX,
-};
+  GROUP_ANAGRAMS, RANSOM_NOTE, ISOMORPHIC,
+  KTH_LARGEST_STREAM, TOP_K_FREQUENT, KTH_LARGEST,
+  SEARCH_BST, VALIDATE_BST, KTH_SMALLEST_BST,
+  PRODUCT_EXCEPT_SELF, RANGE_SUM_QUERY, PIVOT_INDEX,
+  // Arc 9 — Programming Basics
+  FIZZBUZZ, RUNNING_SUM, CONCAT_ARRAY, REVERSE_STRING,
+  VALID_ANAGRAM, JEWELS_STONES, PALINDROME_NUMBER,
+  LENGTH_LAST_WORD, FIBONACCI, CONTAINS_DUPLICATE,
+  TWO_SUM, BEST_TIME_STOCK,
+];
+
+export const DSA_PROBLEMS: Record<string, DSAProblem> = Object.fromEntries(
+  ALL_PROBLEMS.map(p => [p.id, p]),
+);
 
 /** Return all DSA problems assigned to a given episode. */
 export function getDsaProblemsForEpisode(

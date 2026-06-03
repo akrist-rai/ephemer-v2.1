@@ -89,3 +89,6 @@ export const MajorityElement: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_169_MAJORITY';
+export default MajorityElement;

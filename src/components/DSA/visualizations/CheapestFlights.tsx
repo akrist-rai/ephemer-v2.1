@@ -83,3 +83,6 @@ export const CheapestFlights: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_787_CHEAP_FLIGHTS';
+export default CheapestFlights;

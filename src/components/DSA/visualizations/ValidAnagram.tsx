@@ -112,3 +112,6 @@ export const ValidAnagram: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_242_VALID_ANAGRAM';
+export default ValidAnagram;

@@ -93,3 +93,6 @@ export const MinCostStairs: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_746_MIN_COST_STAIRS';
+export default MinCostStairs;

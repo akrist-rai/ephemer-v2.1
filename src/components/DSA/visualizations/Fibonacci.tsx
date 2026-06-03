@@ -76,3 +76,6 @@ export const Fibonacci: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_509_FIBONACCI';
+export default Fibonacci;

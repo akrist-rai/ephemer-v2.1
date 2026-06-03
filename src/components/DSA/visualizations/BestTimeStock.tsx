@@ -85,3 +85,6 @@ export const BestTimeStock: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_121_BEST_TIME_STOCK';
+export default BestTimeStock;

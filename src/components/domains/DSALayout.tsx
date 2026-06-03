@@ -5,11 +5,17 @@ import { DSAProblemDetail } from '../DSA/DSAProblemDetail';
 import { playSound } from '../../lib/sound';
 import type { DomainPageProps } from './types';
 
-export const AlgorithmsPage: React.FC<DomainPageProps> = ({
+/**
+ * Generic layout for all DSA-style domains (Algorithms, Data Structures,
+ * Comp. Prog, Programming Basics). Arc accColor comes from arc.accColor.
+ * To add a new DSA domain: add the arc to content.ts and map it to 'dsa'
+ * in src/data/domains.ts — no new component needed.
+ */
+export const DSALayout: React.FC<DomainPageProps> = ({
   arc, episode, challenges, gctf, submitFlag, setUserXp,
   navigate, episodeBasePath, selectedProblemId,
 }) => {
-  const accColor = arc?.accColor ?? '#e8000d';
+  const accColor = arc?.accColor ?? '#00c8ff';
   const challengeIds = challenges.map(c => c.id);
   const problems = getDsaProblemsForEpisode(episode?.id ?? '', challengeIds);
   const selectedProblem = selectedProblemId ? DSA_PROBLEMS[selectedProblemId] : null;

@@ -86,3 +86,6 @@ export const CombinationSum: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_39_COMBINATION_SUM';
+export default CombinationSum;

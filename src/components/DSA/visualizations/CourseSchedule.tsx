@@ -87,3 +87,6 @@ export const CourseSchedule: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_207_COURSE_SCHED';
+export default CourseSchedule;

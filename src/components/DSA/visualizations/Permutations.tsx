@@ -53,3 +53,6 @@ export const Permutations: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_46_PERMUTATIONS';
+export default Permutations;

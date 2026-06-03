@@ -95,3 +95,6 @@ export const NumIslands: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_200_NUM_ISLANDS';
+export default NumIslands;

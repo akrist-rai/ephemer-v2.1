@@ -95,3 +95,6 @@ export const LengthLastWord: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_58_LENGTH_LAST_WORD';
+export default LengthLastWord;

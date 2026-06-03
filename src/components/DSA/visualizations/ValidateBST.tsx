@@ -61,3 +61,6 @@ export const ValidateBST: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_98_VALIDATE_BST';
+export default ValidateBST;

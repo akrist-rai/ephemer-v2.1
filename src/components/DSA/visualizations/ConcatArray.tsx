@@ -82,3 +82,6 @@ export const ConcatArray: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_1929_CONCAT_ARRAY';
+export default ConcatArray;

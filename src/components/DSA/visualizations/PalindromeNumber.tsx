@@ -93,3 +93,6 @@ export const PalindromeNumber: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_9_PALINDROME';
+export default PalindromeNumber;

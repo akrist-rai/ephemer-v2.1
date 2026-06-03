@@ -79,3 +79,6 @@ export const RottingOranges: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_994_ROTTING_ORANGES';
+export default RottingOranges;

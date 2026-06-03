@@ -87,3 +87,6 @@ export const JumpGame: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_55_JUMP_GAME';
+export default JumpGame;

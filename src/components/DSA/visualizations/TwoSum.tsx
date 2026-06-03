@@ -131,3 +131,6 @@ export const TwoSum: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_1_TWO_SUM';
+export default TwoSum;

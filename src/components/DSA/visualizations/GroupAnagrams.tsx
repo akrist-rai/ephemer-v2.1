@@ -78,3 +78,6 @@ export const GroupAnagrams: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_49_GROUP_ANAGRAMS';
+export default GroupAnagrams;

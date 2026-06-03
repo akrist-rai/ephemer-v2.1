@@ -92,3 +92,6 @@ export const RedundantConnection: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_684_REDUNDANT_CONN';
+export default RedundantConnection;

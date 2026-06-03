@@ -89,3 +89,6 @@ export const PivotIndex: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_724_PIVOT_INDEX';
+export default PivotIndex;

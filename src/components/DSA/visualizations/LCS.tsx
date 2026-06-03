@@ -300,3 +300,6 @@ export const LCS: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_1143_LCS';
+export default LCS;

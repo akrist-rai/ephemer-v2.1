@@ -79,3 +79,6 @@ export const ContainsDuplicate: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_217_CONTAINS_DUP';
+export default ContainsDuplicate;

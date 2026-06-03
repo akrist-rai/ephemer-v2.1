@@ -79,3 +79,6 @@ export const KthSmallestBST: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_230_KTH_SMALLEST_BST';
+export default KthSmallestBST;

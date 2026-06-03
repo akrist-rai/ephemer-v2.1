@@ -271,3 +271,6 @@ export const RunningSum: React.FC<RunningSumProps> = ({ accColor }) => {
     </>
   );
 };
+
+export const PROBLEM_ID = 'BP_1480_RUNNING_SUM';
+export default RunningSum;

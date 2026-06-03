@@ -14,16 +14,10 @@ import { Leaderboard } from './components/Common/Leaderboard';
 import { AvatarSelectorModal } from './components/Common/AvatarSelectorModal';
 import { ProfilePage } from './components/Common/ProfilePage';
 import { SearchOverlay } from './components/Common/SearchOverlay';
-import { AlgorithmsPage }      from './components/domains/AlgorithmsPage';
-import { DataStructuresPage }  from './components/domains/DataStructuresPage';
-import { CompProgPage }        from './components/domains/CompProgPage';
-import { ProgrammingBasicsPage } from './components/domains/ProgrammingBasicsPage';
-import { CybersecurityPage }   from './components/domains/CybersecurityPage';
+import { DSALayout }           from './components/domains/DSALayout';
+import { CTFLayout }           from './components/domains/CTFLayout';
 import { MachineLearningPage } from './components/domains/MachineLearningPage';
-import { NetworksPage }        from './components/domains/NetworksPage';
-import { MathematicsPage }     from './components/domains/MathematicsPage';
-import { ProbabilityPage }     from './components/domains/ProbabilityPage';
-import type { DomainPageProps } from './components/domains/types';
+import { getDomainLayout }     from './data/domains';
 import { apiRequest } from './hooks/useApi';
 import { useCtf } from './hooks/useCtf';
 import { BootTour } from './components/Effects/BootTour';
@@ -31,18 +25,13 @@ import { BootTour } from './components/Effects/BootTour';
 import type { Arc, Episode, Challenge } from './types';
 import { getArcCover } from './lib/imageMapping';
 
-// ── Domain registry — one entry per domain, maps to its own page component ──
-const DOMAIN_REGISTRY: Record<string, React.ComponentType<DomainPageProps>> = {
-  'ALGORITHMS':         AlgorithmsPage,
-  'DATA STRUCTURES':    DataStructuresPage,
-  'COMP. PROG':         CompProgPage,
-  'PROGRAMMING BASICS': ProgrammingBasicsPage,
-  'CYBERSECURITY':      CybersecurityPage,
-  'MACHINE LEARNING':   MachineLearningPage,
-  'NETWORKS':           NetworksPage,
-  'MATHEMATICS':        MathematicsPage,
-  'PROBABILITY':        ProbabilityPage,
-};
+// ── Layout registry — 3 entries cover all domains ────────────────────────────
+// To add a new domain: add the arc to content.ts + one line in src/data/domains.ts
+const LAYOUT_COMPONENTS = {
+  dsa: DSALayout,
+  ctf: CTFLayout,
+  ml:  MachineLearningPage,
+} as const;
 
 // ── Route parsing ──────────────────────────────────────────────────────────
 function parseRoute() {
@@ -459,9 +448,7 @@ export default function App() {
       )}
 
       {route.screen === 's-ep' && (() => {
-        const DomainPage = currentArc?.domain
-          ? DOMAIN_REGISTRY[currentArc.domain] ?? null
-          : null;
+        const DomainPage = LAYOUT_COMPONENTS[getDomainLayout(currentArc?.domain)];
         return (
           <div className="scr on">
             <Navbar {...navProps} onBack={() => navigate('/series')} nodeId={currentEpisode?.id || 'EPISODE'} />

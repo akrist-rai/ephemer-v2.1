@@ -63,3 +63,6 @@ export const Subsets: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_78_SUBSETS';
+export default Subsets;

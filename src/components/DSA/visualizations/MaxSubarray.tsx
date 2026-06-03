@@ -74,3 +74,6 @@ export const MaxSubarray: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_53_MAX_SUBARRAY';
+export default MaxSubarray;

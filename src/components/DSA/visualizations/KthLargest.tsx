@@ -72,3 +72,6 @@ export const KthLargest: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_215_KTH_LARGEST';
+export default KthLargest;

@@ -213,3 +213,6 @@ export const UniquePaths: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_62_UNIQUE_PATHS';
+export default UniquePaths;

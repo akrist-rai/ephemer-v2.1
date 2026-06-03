@@ -88,3 +88,6 @@ export const JewelsStones: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'BP_771_JEWELS_STONES';
+export default JewelsStones;

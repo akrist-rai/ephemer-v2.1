@@ -87,3 +87,6 @@ export const MinEffort: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_1631_MIN_EFFORT';
+export default MinEffort;

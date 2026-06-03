@@ -92,3 +92,6 @@ export const FindPath: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_1971_FIND_PATH';
+export default FindPath;

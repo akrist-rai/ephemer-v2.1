@@ -84,3 +84,6 @@ export const RansomNote: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_383_RANSOM_NOTE';
+export default RansomNote;

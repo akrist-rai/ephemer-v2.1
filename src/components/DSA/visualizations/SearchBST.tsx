@@ -94,3 +94,6 @@ export const SearchBST: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_700_SEARCH_BST';
+export default SearchBST;

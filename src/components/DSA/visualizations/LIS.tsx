@@ -189,3 +189,6 @@ export const LIS: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_300_LIS';
+export default LIS;

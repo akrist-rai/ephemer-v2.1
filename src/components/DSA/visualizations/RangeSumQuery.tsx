@@ -89,3 +89,6 @@ export const RangeSumQuery: React.FC<Props> = ({ accColor }) => (
     }}
   </VisualizerShell>
 );
+
+export const PROBLEM_ID = 'DSA_303_RANGE_SUM';
+export default RangeSumQuery;
