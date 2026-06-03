@@ -101,7 +101,7 @@ export const BootTour: React.FC<BootTourProps> = ({ onClose, onAwardXp }) => {
   };
 
   return (
-    <div 
+    <div
       className="tour-overlay-wrap"
       style={{
         position: 'fixed',
@@ -118,6 +118,7 @@ export const BootTour: React.FC<BootTourProps> = ({ onClose, onAwardXp }) => {
         color: '#fff',
         backdropFilter: 'blur(4px)'
       }}
+      onClick={handleSkip}
     >
       {/* Holographic Grid Background */}
       <div className="tour-grid-bg" />
@@ -145,7 +146,7 @@ export const BootTour: React.FC<BootTourProps> = ({ onClose, onAwardXp }) => {
       )}
 
       {/* Main holographic modal block */}
-      <div 
+      <div
         className="tour-modal-card"
         style={{
           width: '450px',
@@ -161,6 +162,7 @@ export const BootTour: React.FC<BootTourProps> = ({ onClose, onAwardXp }) => {
           gap: '1rem',
           overflow: 'hidden'
         }}
+        onClick={e => e.stopPropagation()}
       >
         {/* Decorative corner brackets and scanning line */}
         <div className="tour-bracket-tl" />

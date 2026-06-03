@@ -1,10 +1,21 @@
 import React, { useState } from 'react';
 import type { Challenge, GctfState } from '../../types';
 import type { DSAProblem } from '../../data/dsaContent';
+import { getEpisodeImage } from '../../lib/imageMapping';
 import { playSound } from '../../lib/sound';
 import { GlitchText } from '../Effects/GlitchText';
+import { CipherText } from '../Effects/CipherText';
+import { TextScramble } from '../Effects/TextScramble';
 
 type DiffFilter = 'ALL' | 'EASY' | 'MEDIUM' | 'HARD';
+
+const TOPIC_ICONS: Record<string, string> = {
+  'Arrays': '▦', 'Strings': '░', 'Hash Maps': '▣', 'Dynamic Programming': '◫',
+  'Greedy': '▶', 'Mathematics': '∑', 'Two Pointers': '⟺', 'Prefix Sums': '∫',
+  'Sorting': '⇅', 'Simulation': '⟳', 'Binary Search': '◑', 'Recursion': '↻',
+  'Backtracking': '↩', 'Linked Lists': '⬡', 'Trees': '⌥', 'Graphs': '⬢',
+  'Stacks': '⊟', 'Sliding Window': '⊐', 'General': '◈',
+};
 
 const DIFF_META: Record<string, { color: string; icon: string; label: string }> = {
   easy:   { color: 'var(--crt)',  icon: '◇', label: 'EASY' },
@@ -52,13 +63,15 @@ interface DSAProblemListProps {
   onSelect: (id: string) => void;
   episodeTitle: string;
   episodeXp: number;
+  episodeId?: string;
   accColor: string;
 }
 
 export const DSAProblemList: React.FC<DSAProblemListProps> = ({
-  problems, challenges, gctf, onSelect, episodeTitle, episodeXp, accColor,
+  problems, challenges, gctf, onSelect, episodeTitle, episodeXp, episodeId, accColor,
 }) => {
   void episodeXp;
+  const coverImg = episodeId ? getEpisodeImage(episodeId) : null;
   const [query, setQuery] = useState('');
   const [diffFilter, setDiffFilter] = useState<DiffFilter>('ALL');
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
@@ -113,6 +126,7 @@ export const DSAProblemList: React.FC<DSAProblemListProps> = ({
     .dsa-stat-block:first-child .dsa-stat-val{color:${accColor}}
     .dsa-topic-chip.on{color:${accColor};border-color:${accColor}}
     .dsa-topic-section-prog-fill{background:${accColor}}
+    .dsa-board-cover{border-color:${accColor}33;box-shadow:0 0 12px ${accColor}22}
     ${topicProgressCss}
   `;
 
@@ -123,26 +137,41 @@ export const DSAProblemList: React.FC<DSAProblemListProps> = ({
 
         {/* Board header */}
         <div className="dsa-board-hdr">
+          {coverImg && (
+            <img src={coverImg} alt="" aria-hidden="true" className="dsa-board-hdr-bg" />
+          )}
           <div className="dsa-board-hdr-left">
-            <div className="dsa-board-eyebrow">// DSA_LAB · {episodeTitle}</div>
-            <h2 className="dsa-board-title">Algorithm Lab</h2>
+            <div className="dsa-board-eyebrow">
+              <GlitchText text={`// DSA_LAB · ${episodeTitle}`} triggerOnHover={false} color={accColor} />
+            </div>
+            <h2 className="dsa-board-title">
+              <CipherText text="ALGORITHM LAB" speed={20} delay={200} />
+            </h2>
             <p className="dsa-board-sub">Focused algorithm practice for this episode.</p>
           </div>
-          <div className="dsa-board-stats">
-            <div className="dsa-stat-block">
-              <span className="dsa-stat-val">{solvedCount}/{problems.length}</span>
-              <span className="dsa-stat-lbl">SOLVED</span>
+          <div className="dsa-board-hdr-right">
+            <div className="dsa-board-stats">
+              <div className="dsa-stat-block">
+                <span className="dsa-stat-val">{solvedCount}/{problems.length}</span>
+                <span className="dsa-stat-lbl">SOLVED</span>
+              </div>
+              <div className="dsa-stat-sep" />
+              <div className="dsa-stat-block">
+                <span className="dsa-stat-val dsa-stat-val--xp">{totalXp}</span>
+                <span className="dsa-stat-lbl">XP EARNED</span>
+              </div>
+              <div className="dsa-stat-sep" />
+              <div className="dsa-stat-block">
+                <span className="dsa-stat-val dsa-stat-val--pct">{pct}%</span>
+                <span className="dsa-stat-lbl">COMPLETE</span>
+              </div>
             </div>
-            <div className="dsa-stat-sep" />
-            <div className="dsa-stat-block">
-              <span className="dsa-stat-val dsa-stat-val--xp">{totalXp}</span>
-              <span className="dsa-stat-lbl">XP EARNED</span>
-            </div>
-            <div className="dsa-stat-sep" />
-            <div className="dsa-stat-block">
-              <span className="dsa-stat-val dsa-stat-val--pct">{pct}%</span>
-              <span className="dsa-stat-lbl">COMPLETE</span>
-            </div>
+            {coverImg && (
+              <div className="dsa-board-cover">
+                <img src={coverImg} alt={episodeTitle} className="dsa-board-cover-img" />
+                <div className="dsa-board-cover-glow" />
+              </div>
+            )}
           </div>
         </div>
 
@@ -232,7 +261,10 @@ export const DSAProblemList: React.FC<DSAProblemListProps> = ({
             return (
               <div key={topic} className="dsa-topic-section" data-topic={topicSlug}>
                 <div className="dsa-topic-section-hdr">
-                  <span className="dsa-topic-section-name">{topic}</span>
+                  <span className="dsa-topic-section-name">
+                    <span className="dsa-topic-icon" aria-hidden="true">{TOPIC_ICONS[topic] ?? '◈'}</span>
+                    <TextScramble text={topic} triggerOnHover />
+                  </span>
                   <div className="dsa-topic-section-right">
                     <span className="dsa-topic-section-count">{topicSolved}/{topicProbs.length} SOLVED</span>
                     <div className="dsa-topic-section-prog-rail">

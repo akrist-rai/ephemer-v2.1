@@ -5,6 +5,9 @@ import type { DSAProblem } from '../../data/dsaContent';
 import { usePyodide } from '../../hooks/usePyodide';
 import { playSound } from '../../lib/sound';
 import { DSAVisualizer } from './DSAVisualizer';
+import { GlitchText } from '../Effects/GlitchText';
+import { CipherText } from '../Effects/CipherText';
+import { MatrixRain } from '../Effects/MatrixRain';
 
 interface TestResult {
   label: string;
@@ -241,6 +244,7 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
         {/* ── BANNER ── */}
         <div className="dsa-detail-banner">
           <div className="dsa-detail-banner-bg" />
+          <MatrixRain color={accColor} opacity={0.03} fontSize={10} speed={90} />
           <div className="dsa-detail-banner-glow" />
           <div className="dsa-detail-banner-content">
             <div className="dsa-detail-nav">
@@ -248,15 +252,21 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
                 <button type="button" className="dsa-detail-back" onClick={onBack}>← BOARD</button>
               )}
               <div className="dsa-detail-breadcrumb">
-                <span className="dsa-detail-cat">{topic}</span>
+                <span className="dsa-detail-cat">
+                  <CipherText text={topic.toUpperCase()} speed={16} delay={100} />
+                </span>
                 <span className="dsa-detail-sep">/</span>
                 <span className="dsa-detail-crumb-id">#{problem.leetcodeNum}</span>
               </div>
             </div>
             <div className="dsa-detail-banner-meta">
-              <h1 className="dsa-detail-title">{challenge.title}</h1>
+              <h1 className="dsa-detail-title">
+                <CipherText text={challenge.title} speed={18} delay={80} />
+              </h1>
               <div className="dsa-detail-badges">
-                <span className={`dsa-detail-diff dsa-detail-diff--${diffKey}`}>{problem.difficulty}</span>
+                <span className={`dsa-detail-diff dsa-detail-diff--${diffKey}`}>
+                  <GlitchText text={problem.difficulty.toUpperCase()} triggerOnHover={false} color={diffColor} />
+                </span>
                 {problem.tags.slice(0, 2).map(t => (
                   <span key={t} className="dsa-detail-tag">{t}</span>
                 ))}
@@ -269,16 +279,20 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
 
         {/* ── TOP-LEVEL TABS ── */}
         <div className="dsa-content-tabs">
-          {(['viz', 'problem', 'study'] as const).map(tab => (
-            <button
-              key={tab}
-              type="button"
-              className={`dsa-content-tab${activeTab === tab ? ' on' : ''}`}
-              onClick={() => { setActiveTab(tab); playSound.click(); }}
-            >
-              {tab === 'viz' ? '◆ VISUALIZER' : tab === 'problem' ? '◈ PROBLEM' : '◉ STUDY GUIDE'}
-            </button>
-          ))}
+          {(['viz', 'problem', 'study'] as const).map(tab => {
+            const label = tab === 'viz' ? '◆ VISUALIZER' : tab === 'problem' ? '◈ PROBLEM' : '◉ STUDY GUIDE';
+            return (
+              <button
+                key={tab}
+                type="button"
+                aria-label={label}
+                className={`dsa-content-tab${activeTab === tab ? ' on' : ''}`}
+                onClick={() => { setActiveTab(tab); playSound.click(); }}
+              >
+                <GlitchText text={label} triggerOnHover color={activeTab === tab ? accColor : 'var(--paper)'} />
+              </button>
+            );
+          })}
         </div>
 
         {/* ── CONTENT AREA ── */}

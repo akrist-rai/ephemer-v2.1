@@ -41,6 +41,9 @@ import { CombinationSum } from './visualizations/CombinationSum';
 import { NetworkDelay } from './visualizations/NetworkDelay';
 import { MinEffort } from './visualizations/MinEffort';
 import { CheapestFlights } from './visualizations/CheapestFlights';
+import { LCS } from './visualizations/LCS';
+import { LIS } from './visualizations/LIS';
+import { UniquePaths } from './visualizations/UniquePaths';
 
 interface DSAVisualizerProps {
   problem: DSAProblem;
@@ -89,6 +92,9 @@ const VISUALIZER_REGISTRY: Record<string, React.ComponentType<{ accColor: string
   'DSA_743_NETWORK_DELAY':   NetworkDelay,
   'DSA_1631_MIN_EFFORT':     MinEffort,
   'DSA_787_CHEAP_FLIGHTS':   CheapestFlights,
+  'DSA_1143_LCS':            LCS,
+  'DSA_300_LIS':             LIS,
+  'DSA_62_UNIQUE_PATHS':     UniquePaths,
 };
 
 export const DSAVisualizer: React.FC<DSAVisualizerProps> = React.memo(({ problem, accColor }) => {

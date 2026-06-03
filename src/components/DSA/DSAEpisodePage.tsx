@@ -85,6 +85,7 @@ export const DSAEpisodePage: React.FC<DSAEpisodePageProps> = ({
           onSelect={handleSelect}
           episodeTitle={episode.title}
           episodeXp={episode.xp}
+          episodeId={episode.id}
           accColor={accColor}
         />
       )}
