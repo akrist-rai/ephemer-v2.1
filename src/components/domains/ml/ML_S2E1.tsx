@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import type { Arc, Episode } from '../../../types';
 
 // ── Polynomial regression (via gradient descent on feature vector) ────────────
@@ -176,12 +176,118 @@ const ComingSoon: React.FC<{ title: string; hint: string }> = ({ title, hint }) 
   </div>
 );
 
-export const S2E1Playground: React.FC = () => (
-  <ComingSoon
-    title="Bias-Variance Playground"
-    hint="Coming in the next batch — add your own noisy data and fit polynomial models of different degrees."
-  />
-);
+export const S2E1Playground: React.FC = () => {
+  const [pts, setPts] = useState<{ x: number; y: number }[]>([]);
+  const [degree, setDegree] = useState(1);
+  const svgRef = useRef<SVGSVGElement>(null!);
+
+  const xs = pts.map(p => p.x);
+  const ys = pts.map(p => p.y);
+  
+  const coef = pts.length >= degree + 1 ? fitPoly(xs, ys, degree) : [];
+  const trainMSE = pts.length >= degree + 1 ? mse(coef, xs, ys) : 0;
+  
+  let curvePath = '';
+  if (coef.length > 0) {
+    curvePath = Array.from({ length: CURVE_RESOLUTION + 1 }, (_, i) => {
+      const x = XLO + (i / CURVE_RESOLUTION) * (XHI - XLO);
+      const y = polyPredict(coef, x / 5);
+      return `${i === 0 ? 'M' : 'L'}${px(x).toFixed(1)},${py(y).toFixed(1)}`;
+    }).join(' ');
+  }
+
+  const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (VW / r.width);
+    const sy = (e.clientY - r.top) * (VH / r.height);
+    if (sx < ML || sx > ML + PW || sy < MT || sy > MT + PH) return;
+    
+    const x = XLO + ((sx - ML) / PW) * (XHI - XLO);
+    const y = YLO + ((MT + PH - sy) / PH) * (YHI - YLO);
+    
+    setPts(prev => [...prev, { x, y }]);
+  };
+
+  const handleCtx = (i: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    setPts(prev => prev.filter((_, idx) => idx !== i));
+  };
+
+  return (
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">Fit polynomials to your own data.</h2>
+        <p className="mlv-sub">Click to add points. Adjust the degree to see how the model adapts.</p>
+      </div>
+
+      <div className="mlv-bv-layout">
+        <div className="mlv-canvas">
+          <svg ref={svgRef} viewBox={`0 0 ${VW} ${VH}`} className="mlv-svg" onClick={handleClick} style={{ cursor: 'crosshair' }}>
+            <defs><clipPath id="bv-pg-clip"><rect x={ML} y={MT} width={PW} height={PH} /></clipPath></defs>
+            {[-4, -2, 0, 2, 4].map(v => (
+              <g key={v}>
+                <line x1={px(v)} y1={MT} x2={px(v)} y2={MT + PH} className="mlv-grid" />
+                <line x1={ML} y1={py(v)} x2={ML + PW} y2={py(v)} className="mlv-grid" />
+                <text x={px(v)} y={MT + PH + 15} className="mlv-tick" textAnchor="middle">{v}</text>
+                <text x={ML - 6} y={py(v) + 4} className="mlv-tick" textAnchor="end">{v}</text>
+              </g>
+            ))}
+            <line x1={ML} y1={MT} x2={ML} y2={MT + PH} className="mlv-axis" />
+            <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} className="mlv-axis" />
+
+            {curvePath && <path d={curvePath} clipPath="url(#bv-pg-clip)" className="mlv-regline" fill="none" />}
+
+            {pts.map((p, i) => (
+              <circle key={i} cx={px(p.x)} cy={py(p.y)} r={5.5} className="mlv-pt"
+                onContextMenu={e => handleCtx(i, e)} style={{ cursor: 'pointer' }} />
+            ))}
+          </svg>
+        </div>
+
+        <div className="mlv-bv-side">
+          <div className="mlv-bv-degree-ctrl">
+            <div className="mlv-syn-group-label">
+              <span>POLYNOMIAL DEGREE</span>
+              <span className="mlv-syn-val">{degree}</span>
+            </div>
+            <input type="range" className="mlv-slider" min={1} max={12} step={1}
+              value={degree} onChange={e => setDegree(parseInt(e.target.value))} />
+            <div className="mlv-syn-sz-btns">
+              {DEGREES.map(d => (
+                <button key={d} type="button" className="mlv-ghost mlv-ghost-xs"
+                  onClick={() => setDegree(d)}>{d}</button>
+              ))}
+            </div>
+          </div>
+          
+          <button type="button" className="mlv-ghost" style={{ marginTop: '1rem', width: '100%' }} onClick={() => setPts([])}>CLEAR ALL POINTS</button>
+
+          {pts.length >= degree + 1 && (
+            <div className="mlv-syn-rss" style={{ marginTop: '0.8rem' }}>
+              <div className="mlv-syn-rss-row">
+                <span>TRAIN MSE</span>
+                <span className="mlv-syn-rss-n">{trainMSE.toFixed(4)}</span>
+              </div>
+              <div className="mlv-syn-rss-row">
+                <span>POINTS</span>
+                <span className="mlv-syn-rss-n">{pts.length}</span>
+              </div>
+            </div>
+          )}
+
+          {pts.length < degree + 1 && (
+            <div className="mlv-insight" style={{ marginTop: '0.8rem' }}>
+              <span className="mlv-insight-icon">↗</span>
+              <span>Add at least {degree + 1} points to fit a degree {degree} polynomial.</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const S2E1Synapse: React.FC = () => (
   <ComingSoon

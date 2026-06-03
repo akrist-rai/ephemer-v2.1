@@ -4,6 +4,7 @@ import type { Challenge, GctfState } from '../../types';
 import type { DSAProblem } from '../../data/dsaContent';
 import { usePyodide } from '../../hooks/usePyodide';
 import { playSound } from '../../lib/sound';
+import { getEpisodeImage } from '../../lib/imageMapping';
 import { DSAVisualizer } from './DSAVisualizer';
 import { GlitchText } from '../Effects/GlitchText';
 import { CipherText } from '../Effects/CipherText';
@@ -26,6 +27,7 @@ interface DSAProblemDetailProps {
   onMarkSolved: () => void;
   accColor: string;
   episodeTitle?: string;
+  episodeId?: string;
   onBack?: () => void;
 }
 
@@ -109,8 +111,9 @@ function defineEphemeralTheme(monaco: Monaco) {
 
 export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
   problem, challenge, gctf, submitFlag, allChallenges, setUserXp,
-  onMarkSolved, accColor, onBack,
+  onMarkSolved, accColor, episodeId, onBack,
 }) => {
+  const coverImg = episodeId ? getEpisodeImage(episodeId) : null;
   const [lang, setLang] = useState<'python' | 'javascript'>('python');
   const [code, setCode] = useState(problem.starterCode.python);
   const [testResults, setTestResults] = useState<TestResult[] | null>(null);
@@ -246,6 +249,12 @@ export const DSAProblemDetail: React.FC<DSAProblemDetailProps> = ({
           <div className="dsa-detail-banner-bg" />
           <MatrixRain color={accColor} opacity={0.03} fontSize={10} speed={90} />
           <div className="dsa-detail-banner-glow" />
+          {coverImg && (
+            <div className="dsa-detail-cover">
+              <img src={coverImg} alt="" aria-hidden="true" className="dsa-detail-cover-img" />
+              <div className="dsa-detail-cover-fade" />
+            </div>
+          )}
           <div className="dsa-detail-banner-content">
             <div className="dsa-detail-nav">
               {onBack && (

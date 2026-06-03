@@ -156,12 +156,101 @@ export const S2E3Signal: React.FC<{ arc: Arc | null; episode: Episode | null }> 
   );
 };
 
-export const S2E3Playground: React.FC = () => (
-  <ComingSoon
-    title="Attention Playground"
-    hint="Coming in the next batch — run a live GPT-2 forward pass in the browser and inspect attention heads across all 12 layers."
-  />
-);
+export const S2E3Playground: React.FC = () => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const PHRASE = ['The', 'robot', 'learned', 'to', 'read', 'books'];
+  // Causal attention means token i can only attend to tokens j <= i.
+  // We'll generate a visually interesting causal matrix.
+  const n = PHRASE.length;
+  const rawLogits: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const row = [];
+    for (let j = 0; j < n; j++) {
+      if (j > i) {
+        row.push(-Infinity); // Causal mask
+      } else {
+        // Higher weight for recent tokens and the first token
+        let val = Math.random();
+        if (j === i) val += 2; 
+        if (j === 0) val += 1.5;
+        if (j === i - 1) val += 1.2;
+        row.push(val);
+      }
+    }
+    rawLogits.push(row);
+  }
+
+  // Softmax
+  const attnWeights = rawLogits.map(row => {
+    const mx = Math.max(...row.filter(v => v !== -Infinity));
+    const exps = row.map(v => v === -Infinity ? 0 : Math.exp(v - mx));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    return exps.map(v => v / sum);
+  });
+
+  const hi = hoveredIdx ?? (n - 1);
+  const currentWeights = attnWeights[hi];
+
+  return (
+    <div className="mlv-frame">
+      <div className="mlv-head">
+        <h2 className="mlv-headline">Autoregressive Causal Attention.</h2>
+        <p className="mlv-sub">
+          In a decoder-only model like GPT, a token can only attend to itself and previous tokens. Future tokens are masked out. Hover over a token to see what it attends to.
+        </p>
+      </div>
+
+      <div className="mlv-attn-layout" style={{ marginTop: '2rem' }}>
+        <div className="mlv-attn-side" style={{ width: '100%', maxWidth: '600px', margin: '0 auto' }}>
+          <div className="mlv-attn-bar-list" style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', justifyContent: 'center' }}>
+            {PHRASE.map((tok, i) => (
+              <div key={i} 
+                className={`mlv-mode-btn ${hoveredIdx === i ? 'mlv-mode-1-on' : ''}`}
+                onMouseEnter={() => setHoveredIdx(i)}
+                style={{ cursor: 'pointer', padding: '0.5rem 1rem' }}>
+                {tok}
+              </div>
+            ))}
+          </div>
+
+          <div className="mlv-lg-panel-label">// ATTENTION WEIGHTS FOR QUERY: "{PHRASE[hi]}"</div>
+          <div className="mlv-attn-bar-list" style={{ marginTop: '1rem' }}>
+            {PHRASE.map((tok, j) => {
+              const w = currentWeights[j];
+              const isMasked = j > hi;
+              return (
+                <div key={j} className="mlv-attn-bar-row" style={{ opacity: isMasked ? 0.3 : 1 }}>
+                  <span className="mlv-attn-bar-tok">{tok}</span>
+                  <div className="mlv-attn-bar-track" style={{ flex: 1, backgroundColor: isMasked ? 'transparent' : undefined }}>
+                    {!isMasked && (
+                      <div className="mlv-attn-bar-fill"
+                        style={{ width: `${w * 100}%`, backgroundColor: 'var(--lime)' }} />
+                    )}
+                    {isMasked && <span style={{ fontSize: '0.8rem', color: '#666', marginLeft: '0.5rem' }}>MASKED (FUTURE)</span>}
+                  </div>
+                  <span className="mlv-attn-bar-val">{isMasked ? '0.000' : w.toFixed(3)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="mlv-concepts" style={{ marginTop: '3rem' }}>
+        {([
+          { icon: '▲', text: 'Causal Masking: The upper triangle of the attention matrix is set to -∞ before softmax, forcing the model to only look at the past. This prevents information leakage.' },
+          { icon: '1', text: 'First Token bias: Tokens often attend heavily to the very first token (like a sink) or to their immediate predecessor. This is a common pattern in LLMs.' },
+        ] as { icon: string; text: string }[]).map((c, i) => (
+          <div key={i} className="mlv-concept">
+            <span className="mlv-concept-icon">{c.icon}</span>
+            <span className="mlv-concept-text">{c.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 export const S2E3Synapse: React.FC = () => (
   <ComingSoon

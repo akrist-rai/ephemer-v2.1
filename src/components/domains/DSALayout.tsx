@@ -59,6 +59,7 @@ export const DSALayout: React.FC<DomainPageProps> = ({
           onMarkSolved={handleMarkSolved}
           accColor={accColor}
           episodeTitle={episode.title}
+          episodeId={episode.id}
           onBack={handleBack}
         />
       ) : (
@@ -70,6 +71,7 @@ export const DSALayout: React.FC<DomainPageProps> = ({
           onSelect={handleSelect}
           episodeTitle={episode.title}
           episodeXp={episode.xp}
+          episodeId={episode.id}
           accColor={accColor}
         />
       )}
